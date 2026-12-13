@@ -118,3 +118,67 @@ async def test_kyc_scam_and_benign_text_checks_privacy_and_ownership(
         )
         await session.commit()
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_all_four_verdicts_end_to_end_via_api(
+    api_client: AsyncClient, test_settings: Settings
+) -> None:
+    guest = (await api_client.post("/v1/auth/guest", json={})).json()
+    token = guest["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    cases = [
+        (
+            "Dear SBI Customer, your YONO account will be blocked today because KYC expired. "
+            "Update at https://sbi-kyc-alert.xyz or call +919876543210.",
+            "HIGH_RISK",
+        ),
+        (
+            "Final notice! Verify within 2 hours at https://bit.ly/verify-now",
+            "LOOKS_SUSPICIOUS",
+        ),
+        (
+            "Congratulations! Aapne KBC lucky draw mein 25 lakh lottery jeeta hai. "
+            "Claim karne ke liye WhatsApp +919988776655 par processing fee bhejein.",
+            "LOOKS_SUSPICIOUS",
+        ),
+        (
+            "Dear Customer, Rs 1,250.00 is debited from A/c XX4321 on 13-12-26 via UPI.",
+            "NO_OBVIOUS_RED_FLAGS",
+        ),
+        (
+            "hi",
+            "UNABLE_TO_DETERMINE",
+        ),
+    ]
+
+    for input_text, expected_verdict in cases:
+        res = await api_client.post(
+            "/v1/checks/text",
+            headers=headers,
+            json={"text": input_text, "language": "en"},
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["status"] == "completed"
+        assert data["verdict"] == expected_verdict, (
+            f"Expected {expected_verdict} for {input_text!r}, got {data['verdict']!r}"
+        )
+        assert data["headline"]
+        assert data["explanation"]
+        assert data["disclaimer"]
+        assert data["next_steps"]
+
+        fetched = await api_client.get(f"/v1/checks/{data['id']}", headers=headers)
+        assert fetched.status_code == 200
+        assert fetched.json()["verdict"] == expected_verdict
+
+    engine = create_async_engine(test_settings.database_url)
+    async with AsyncSession(engine) as session:
+        await session.execute(
+            text("DELETE FROM users WHERE id = :uid"),
+            {"uid": guest["user"]["id"]},
+        )
+        await session.commit()
+    await engine.dispose()

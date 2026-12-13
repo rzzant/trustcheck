@@ -178,6 +178,42 @@ def test_looks_suspicious_and_ml_cap() -> None:
     )
     assert single_medium.verdict == Verdict.NO_OBVIOUS_RED_FLAGS
 
+    medium_plus_low = aggregate_findings(
+        normalized_text_length=80,
+        analyzer_results=[
+            AnalyzerResult(
+                name="text_rules",
+                source=AnalyzerSource.RULES,
+                status=AnalyzerStatus.COMPLETED,
+                findings=(
+                    _finding(severity=Severity.MEDIUM, confidence=0.70, indicator="m_urg"),
+                    _finding(
+                        severity=Severity.LOW,
+                        confidence=0.70,
+                        source=AnalyzerSource.URL,
+                        indicator="l_http",
+                    ),
+                ),
+            )
+        ],
+        config=AggregatorConfig(),
+    )
+    assert medium_plus_low.verdict == Verdict.NO_OBVIOUS_RED_FLAGS
+
+    single_high = aggregate_findings(
+        normalized_text_length=80,
+        analyzer_results=[
+            AnalyzerResult(
+                name="text_rules",
+                source=AnalyzerSource.RULES,
+                status=AnalyzerStatus.COMPLETED,
+                findings=(_finding(severity=Severity.HIGH, confidence=0.85, indicator="h1"),),
+            )
+        ],
+        config=AggregatorConfig(),
+    )
+    assert single_high.verdict == Verdict.LOOKS_SUSPICIOUS
+
 
 def test_no_obvious_red_flags_when_empty() -> None:
     clean = aggregate_findings(

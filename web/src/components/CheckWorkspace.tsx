@@ -45,6 +45,10 @@ const TEXT_PRESETS = [
     text: "Ghar baithe part time job se roz Rs 2000 kamaye. Joining ke liye sirf Rs 500 registration fee bhejein upi_hr@ybl par.",
   },
   {
+    label: "Lottery Fee (Hinglish)",
+    text: "Congratulations! Aapne KBC lucky draw mein 25 lakh lottery jeeta hai. Claim karne ke liye WhatsApp +919988776655 par processing fee bhejein.",
+  },
+  {
     label: "Benign Bank SMS",
     text: "Dear Customer, Rs 1,250.00 is debited from A/c XX4321 on 13-12-26 via UPI. Avl Bal Rs 24,500.00.",
   },
