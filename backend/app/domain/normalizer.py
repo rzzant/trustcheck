@@ -1,0 +1,302 @@
+import re
+import unicodedata
+from urllib.parse import urlparse
+
+from app.domain.entities import ExtractedIndicator, NormalizedInput
+
+# Zero-width, directional formatting, and BOM characters commonly used to evade filters
+_INVISIBLE_CHARS_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad]")
+_WHITESPACE_RE = re.compile(r"\s+")
+
+# Obfuscated schemes and dot tricks (e.g. hxxps://sbi-kyc[.]in, example . com)
+_HXXP_RE = re.compile(r"\bhxxps?://", re.IGNORECASE)
+_BRACKET_DOT_RE = re.compile(r"\[\.\]|\(\.\)|\{dot\}|\s+dot\s+", re.IGNORECASE)
+_URL_RE = re.compile(
+    r"(?:https?://[^\s<>\"'()]+)|(?:\b(?:[a-z0-9-]+\.)+(?:com|in|co\.in|org|net|xyz|top|tk|ml|ga|cf|info|biz|click|link|online|site|club|shop|vip)(?:/[^\s<>\"'()]*)?)",
+    re.IGNORECASE,
+)
+
+# Indian mobile numbers (+91 / 91 / 0 optional, starting with 6-9, allowing spaces/hyphens)
+_INDIAN_PHONE_RE = re.compile(r"(?<!\d)(?:(?:\+?91|0)[\s\-]?)?([6-9]\d{4}[\s\-]?\d{5})(?!\d)")
+
+# Known UPI PSP handles so normal email addresses (gmail.com, outlook.com) aren't misclassified
+_UPI_HANDLE_SUFFIXES = (
+    "okaxis",
+    "okicici",
+    "okhdfcbank",
+    "oksbi",
+    "ybl",
+    "ibl",
+    "axl",
+    "paytm",
+    "ptyes",
+    "ptaxis",
+    "ptsbi",
+    "pthdfc",
+    "upi",
+    "apl",
+    "rapl",
+    "waaxis",
+    "wahdfcbank",
+    "waicici",
+    "wasbi",
+    "sbi",
+    "icici",
+    "hdfcbank",
+    "axisbank",
+    "kotak",
+    "barodampay",
+    "indus",
+    "federal",
+    "fbl",
+    "idbi",
+    "pnb",
+    "cnrb",
+    "boi",
+    "pingpay",
+    "jupiteraxis",
+    "naviaxis",
+    "sliceaxis",
+    "freecharge",
+    "airtel",
+    "jio",
+)
+_UPI_RE = re.compile(
+    rf"\b([a-zA-Z0-9.\-_]{{2,64}}@(?:{'|'.join(_UPI_HANDLE_SUFFIXES)}))\b",
+    re.IGNORECASE,
+)
+
+_AMOUNT_RE = re.compile(
+    r"(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\.\d{1,2})?(?:\s*(?:lakh|lac|lakhs|crore|cr|k))?"
+    r"|\b\d[\d,]*(?:\.\d{1,2})?\s*(?:rupees|rs\.?|inr|lakh|lac|lakhs|crore)\b",
+    re.IGNORECASE,
+)
+
+_BRANDS: tuple[str, ...] = (
+    "sbi",
+    "state bank of india",
+    "hdfc",
+    "icici",
+    "axis bank",
+    "kotak",
+    "pnb",
+    "bank of baroda",
+    "canara bank",
+    "union bank",
+    "paytm",
+    "phonepe",
+    "gpay",
+    "google pay",
+    "bhim",
+    "npci",
+    "rbi",
+    "trai",
+    "cbi",
+    "ed",
+    "ncb",
+    "income tax",
+    "uidai",
+    "aadhaar",
+    "pan",
+    "epfo",
+    "india post",
+    "fedex",
+    "dhl",
+    "bluedart",
+    "delhivery",
+    "amazon",
+    "flipkart",
+    "meesho",
+    "bescom",
+    "msedcl",
+    "bses",
+    "tata power",
+    "anydesk",
+    "teamviewer",
+    "quicksupport",
+)
+
+_URGENCY_PHRASES: tuple[str, ...] = (
+    "immediately",
+    "urgent",
+    "within 24 hours",
+    "within 2 hours",
+    "today night",
+    "tonight",
+    "last warning",
+    "final notice",
+    "will be blocked",
+    "will be suspended",
+    "will be disconnected",
+    "account blocked",
+    "account suspended",
+    "legal action",
+    "arrest warrant",
+    "digital arrest",
+    "turant",
+    "abhi",
+    "aaj hi",
+    "aaj raat",
+    "band ho jayega",
+    "block ho jayega",
+    "disconnect ho jayega",
+    "जल्दी",
+    "तुरंत",
+    "आज ही",
+    "बंद हो जाएगा",
+    "ब्लॉक हो जाएगा",
+)
+
+# Small Hinglish transliteration normalization lexicon for common scam spellings
+_HINGLISH_ALIASES: tuple[tuple[str, str], ...] = (
+    ("khatam", "band"),
+    ("khaata", "khata"),
+    ("paisa", "paise"),
+    ("rupya", "rupees"),
+    ("rupaiye", "rupees"),
+    ("bijali", "bijli"),
+    ("kyc update kare", "kyc update"),
+    ("turant karein", "turant"),
+    ("bhejo", "send"),
+)
+
+
+def normalize_text(raw: str) -> str:
+    """Apply Unicode NFKC normalization, strip invisible chars, and normalize whitespace."""
+    nfkc = unicodedata.normalize("NFKC", raw)
+    stripped = _INVISIBLE_CHARS_RE.sub("", nfkc)
+    deobfuscated = _HXXP_RE.sub(
+        lambda m: "https://" if "s" in m.group(0).lower() else "http://", stripped
+    )
+    deobfuscated = _BRACKET_DOT_RE.sub(".", deobfuscated)
+    return _WHITESPACE_RE.sub(" ", deobfuscated).strip()
+
+
+def mask_phone(phone_digits: str) -> str:
+    """Mask an Indian 10-digit phone number while preserving last 4 digits."""
+    digits = re.sub(r"\D", "", phone_digits)[-10:]
+    if len(digits) < 4:
+        return "***"
+    return f"+91******{digits[-4:]}"
+
+
+def mask_upi(upi_id: str) -> str:
+    """Mask the local part of a UPI ID while keeping the PSP handle visible."""
+    if "@" not in upi_id:
+        return "***"
+    local, handle = upi_id.split("@", 1)
+    prefix = local[:2] if len(local) > 2 else local[:1]
+    return f"{prefix}***@{handle.lower()}"
+
+
+def mask_url(url: str) -> str:
+    """Strip query parameters and fragments from a URL for safe display."""
+    candidate = url if url.lower().startswith(("http://", "https://")) else f"https://{url}"
+    parsed = urlparse(candidate)
+    host = parsed.netloc.split("@")[-1].lower()
+    path = parsed.path if parsed.path and parsed.path != "/" else ""
+    if len(path) > 32:
+        path = path[:32] + "..."
+    return f"{host}{path}" if host else url[:48]
+
+
+def redact_pii_in_fragment(text: str) -> str:
+    """Redact phone numbers, UPI IDs, and URL query strings inside evidence snippets."""
+    redacted = _INDIAN_PHONE_RE.sub(lambda m: mask_phone(m.group(1)), text)
+    redacted = _UPI_RE.sub(lambda m: mask_upi(m.group(1)), redacted)
+    return redacted[:180]
+
+
+def _apply_hinglish_aliases(lower_text: str) -> str:
+    normalized = lower_text
+    for src, target in _HINGLISH_ALIASES:
+        if src in normalized and target not in normalized:
+            normalized = f"{normalized} {target}"
+    return normalized
+
+
+def _extract_urls_and_domains(text: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    urls: list[str] = []
+    domains: list[str] = []
+    seen_urls: set[str] = set()
+    seen_domains: set[str] = set()
+
+    for match in _URL_RE.finditer(text):
+        raw_url = match.group(0).rstrip(".,;:!?)")
+        if "@" in raw_url and "://" not in raw_url:
+            continue
+        lower_url = raw_url.lower()
+        if lower_url not in seen_urls:
+            seen_urls.add(lower_url)
+            urls.append(raw_url)
+        candidate = (
+            lower_url if lower_url.startswith(("http://", "https://")) else f"https://{lower_url}"
+        )
+        host = urlparse(candidate).netloc.split("@")[-1].split(":")[0]
+        if host and host not in seen_domains:
+            seen_domains.add(host)
+            domains.append(host)
+
+    return tuple(urls), tuple(domains)
+
+
+def normalize_and_extract(raw_text: str) -> NormalizedInput:
+    """Normalize input text and extract privacy-safe typed entities."""
+    normalized = normalize_text(raw_text)
+    lowered = _apply_hinglish_aliases(normalized.lower())
+
+    urls, domains = _extract_urls_and_domains(normalized)
+
+    phones_list: list[str] = []
+    seen_phones: set[str] = set()
+    for match in _INDIAN_PHONE_RE.finditer(normalized):
+        digits = re.sub(r"\D", "", match.group(1))[-10:]
+        if len(digits) == 10 and digits not in seen_phones:
+            seen_phones.add(digits)
+            phones_list.append(f"+91{digits}")
+
+    upi_list: list[str] = []
+    seen_upis: set[str] = set()
+    for match in _UPI_RE.finditer(normalized):
+        upi = match.group(1).lower()
+        if upi not in seen_upis:
+            seen_upis.add(upi)
+            upi_list.append(upi)
+
+    amounts = tuple(dict.fromkeys(m.group(0).strip() for m in _AMOUNT_RE.finditer(normalized)))
+
+    brands = tuple(brand for brand in _BRANDS if re.search(rf"\b{re.escape(brand)}\b", lowered))
+
+    urgency = tuple(phrase for phrase in _URGENCY_PHRASES if phrase in lowered)
+
+    indicators: list[ExtractedIndicator] = []
+    for url in urls:
+        indicators.append(
+            ExtractedIndicator(type="url", raw_value=url.lower(), masked_value=mask_url(url))
+        )
+    for domain in domains:
+        indicators.append(ExtractedIndicator(type="domain", raw_value=domain, masked_value=domain))
+    for phone in phones_list:
+        indicators.append(
+            ExtractedIndicator(type="phone", raw_value=phone, masked_value=mask_phone(phone))
+        )
+    for upi in upi_list:
+        indicators.append(ExtractedIndicator(type="upi", raw_value=upi, masked_value=mask_upi(upi)))
+    for brand in brands:
+        indicators.append(
+            ExtractedIndicator(type="brand", raw_value=brand, masked_value=brand.upper())
+        )
+
+    return NormalizedInput(
+        raw_length=len(raw_text),
+        normalized_text=normalized,
+        lowercased_text=lowered,
+        urls=urls,
+        domains=domains,
+        phones=tuple(phones_list),
+        upi_ids=tuple(upi_list),
+        amounts=amounts,
+        brands=brands,
+        urgency_phrases=urgency,
+        indicators=tuple(indicators),
+    )

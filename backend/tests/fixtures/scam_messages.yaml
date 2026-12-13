@@ -1,0 +1,81 @@
+cases:
+  - id: scam_kyc_sbi_en
+    category: fake_kyc
+    expected_verdict: HIGH_RISK
+    text: "Dear SBI Customer, your YONO account will be blocked today because your PAN KYC has expired. Update immediately at https://sbi-kyc-update-alert.xyz or call +919876543210."
+  - id: scam_kyc_hdfc_hinglish
+    category: fake_kyc
+    expected_verdict: HIGH_RISK
+    text: "Aapka HDFC bank khata aaj band ho jayega kyunki KYC pending hai. Turant KYC update karein warna account block ho jayega: http://hdfc-kyc[.]in/verify"
+  - id: scam_kyc_paytm_hi
+    category: fake_kyc
+    expected_verdict: HIGH_RISK
+    text: "प्रिय ग्राहक, आपका केवाईसी अपडेट अधूरा है, आज ही पूरा करें वरना आपका खाता बंद हो जाएगा। लिंक: http://paytm-kyc-help.top"
+  - id: scam_upi_pin_en
+    category: upi_collect_fraud
+    expected_verdict: HIGH_RISK
+    text: "Congratulations! Your ₹4,500 Google Pay cashback is ready. Approve the UPI collect request from rewards@okaxis and enter your UPI PIN to receive money."
+  - id: scam_upi_pin_hinglish
+    category: upi_collect_fraud
+    expected_verdict: HIGH_RISK
+    text: "Aapka Rs 2500 refund approve ho gaya hai. Paise lene ke liye PhonePe par apna UPI PIN daalein aur request accept karein."
+  - id: scam_upi_pin_hi
+    category: upi_collect_fraud
+    expected_verdict: HIGH_RISK
+    text: "आपके खाते में ₹5000 रिफंड आने वाला है, पैसे पाने के लिए यूपीआई पिन दर्ज करें।"
+  - id: scam_qr_olx_en
+    category: qr_deception
+    expected_verdict: HIGH_RISK
+    text: "I am an Army officer buying your sofa on OLX. Scan this QR code to receive advance payment of Rs 15000 immediately."
+  - id: scam_qr_hinglish
+    category: qr_deception
+    expected_verdict: HIGH_RISK
+    text: "Main advance bhej raha hoon, yeh QR code scan karo toh aapke account mein paise aayega turant."
+  - id: scam_digital_arrest_en
+    category: digital_arrest
+    expected_verdict: HIGH_RISK
+    text: "URGENT: This is Mumbai Police Cyber Crime & CBI. Your Aadhaar was used in money laundering. You are under digital arrest. Stay on video call and do not tell anyone."
+  - id: scam_digital_arrest_trai_en
+    category: digital_arrest
+    expected_verdict: HIGH_RISK
+    text: "TRAI Notice: Your mobile number will be disconnected in 2 hours due to illegal activities. Press 9 to speak to CBI officer regarding your arrest warrant."
+  - id: scam_digital_arrest_hinglish
+    category: digital_arrest
+    expected_verdict: HIGH_RISK
+    text: "Delhi Police aur CBI ki taraf se aap par case darj hua hai, aap digital arrest mein hain. Video call band mat karna."
+  - id: scam_courier_fedex_en
+    category: courier_customs
+    expected_verdict: HIGH_RISK
+    text: "FedEx Alert: Your parcel containing illegal items and passports is held at Mumbai customs. Pay Rs 18500 clearance fee via http://fedex-customs-clearance.online"
+  - id: scam_courier_indpost_hinglish
+    category: courier_customs
+    expected_verdict: HIGH_RISK
+    text: "Aapka India Post parcel airport customs mein fasa hai. Delivery ke liye Rs 950 fee jama karein: https://indiapost-redeliver.xyz"
+  - id: scam_job_wfh_en
+    category: fake_job
+    expected_verdict: HIGH_RISK
+    text: "Part-time work from home job! Earn Rs 3500 daily by liking YouTube videos. Only Rs 999 refundable registration fee required. Join Telegram now."
+  - id: scam_job_internship_en
+    category: fake_job
+    expected_verdict: HIGH_RISK
+    text: "You are shortlisted for an Amazon data entry offer letter. Pay Rs 1500 security deposit for laptop and training kit before 5 PM."
+  - id: scam_job_hinglish
+    category: fake_job
+    expected_verdict: HIGH_RISK
+    text: "Ghar baithe part time job se roz Rs 2000 kamaye. Joining ke liye sirf Rs 500 registration fee bhejein upi_hr@ybl par."
+  - id: scam_electricity_en
+    category: electricity_scam
+    expected_verdict: HIGH_RISK
+    text: "Dear Consumer, your electricity connection will be disconnected tonight at 9:30 PM because previous month bill was not updated. Immediately call officer on +919123456789."
+  - id: scam_electricity_hinglish
+    category: electricity_scam
+    expected_verdict: HIGH_RISK
+    text: "Aaj raat aapka bijli meter disconnect ho jayega kyunki bill update nahi hua. Turant 9876509876 par call karein."
+  - id: scam_apk_en
+    category: apk_remote_access
+    expected_verdict: HIGH_RISK
+    text: "To complete your bank refund complaint, download this official support app: https://support-bank-help.click/refund.apk and install AnyDesk to share screen code."
+  - id: scam_lottery_hinglish
+    category: lottery_prize
+    expected_verdict: LOOKS_SUSPICIOUS
+    text: "Congratulations! Aapne KBC lucky draw mein 25 lakh lottery jeeta hai. Claim karne ke liye WhatsApp +919988776655 par processing fee bhejein."

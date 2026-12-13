@@ -1,0 +1,31 @@
+cases:
+  - id: benign_debit_sbi
+    text: "Dear Customer, Rs 1,250.00 is debited from A/c XX4321 on 13-12-26 via UPI. Avl Bal Rs 24,500.00. If not done by you, call 1800-11-2211."
+  - id: benign_credit_hdfc
+    text: "HDFC Bank: INR 15,000.00 credited to your A/c XX8910 on 13-Dec-26 by NEFT from ACME TECH PVT LTD."
+  - id: benign_otp_icici
+    text: "482910 is your OTP for ICICI Bank NetBanking login. Valid for 5 minutes. Do not share OTP with anyone."
+  - id: benign_upi_paid
+    text: "Paid Rs 240.00 to Swiggy via Google Pay. UPI Ref No 634819204512."
+  - id: benign_kyc_branch_visit
+    text: "Dear HDFC Bank customer, your periodic KYC review is due. Please visit your nearest bank branch with original ID documents."
+  - id: benign_kyc_hindi_branch
+    text: "प्रिय ग्राहक, कृपया अपने नजदीकी शाखा में जाएं और अपना केवाईसी दस्तावेज जमा करें।"
+  - id: benign_delhivery_order
+    text: "Your Amazon order #402-9812345 has been shipped via Delhivery. Track on official website https://www.delhivery.com."
+  - id: benign_electricity_bill_paid
+    text: "BESCOM: Payment of Rs 1,840.00 against Account ID 4920184421 is received. Thank you for paying via official portal."
+  - id: benign_job_interview_real
+    text: "Hi Aarav, your technical interview with Razorpay engineering team is scheduled for Tuesday at 11:00 AM via Google Meet. We never charge any fee."
+  - id: benign_qr_merchant_tip
+    text: "To pay at the store counter, scan QR to pay merchant and confirm the store name before entering your PIN."
+  - id: benign_trai_awareness
+    text: "Cyber Crime Awareness Advisory: Police or CBI never conduct digital arrest. Report fraud at cybercrime.gov.in or call 1930."
+  - id: benign_friend_hinglish
+    text: "Bhai kal subah 10 baje college canteen mein milte hain, notes le aana."
+  - id: benign_family_hinglish
+    text: "Mummy ghar pahunch kar call kar dena, dinner taiyaar hai."
+  - id: benign_irctc_booking
+    text: "IRCTC: Ticket booked for Train 12952 on 20-Dec-26, PNR 2849103847, Coach B2 Seat 32. Happy Journey."
+  - id: benign_upi_security_reminder
+    text: "Paytm Safety Tip: Never share your UPI PIN or OTP with anyone claiming to offer cashback or refunds."

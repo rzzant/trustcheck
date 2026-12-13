@@ -1,0 +1,215 @@
+rules:
+  # 1. Fake KYC & Bank Account Block
+  - id: fake_kyc_bank_block_en
+    category: fake_kyc
+    severity: critical
+    base_confidence: 0.90
+    explanation_key: exp.fake_kyc_block
+    recommended_action_key: act.contact_bank_official
+    requires_contact_or_link: true
+    patterns:
+      en:
+        - "(?:kyc|pan\\s*card|aadhaar)\\s+(?:update|verify|expired|suspended|pending).{0,60}(?:account|a/c|card|wallet).{0,35}(?:block|suspend|freeze|deactivate|hold)"
+        - "(?:account|a/c|netbanking|yono|paytm)\\s+(?:will\\s+be\\s+)?(?:blocked|suspended|frozen|closed).{0,60}(?:(?:update|verify|complete)\\s+(?:your\\s+)?(?:kyc|pan)|(?:kyc|pan|aadhaar)\\s+(?:has\\s+)?(?:expired|pending|incomplete))"
+        - "(?:dear\\s+(?:sbi|hdfc|icici|axis|kotak|pnb|paytm)\\s+customer|dear\\s+user).{0,45}(?:kyc|pan)\\s+(?:has\\s+)?expired.{0,45}(?:click|link|call|update)"
+    benign_context:
+      - "visit\\s+(?:your\\s+)?nearest\\s+(?:bank\\s+)?branch"
+      - "do\\s+not\\s+share\\s+(?:your\\s+)?(?:otp|pin|cvv)"
+
+  - id: fake_kyc_bank_block_hinglish
+    category: fake_kyc
+    severity: critical
+    base_confidence: 0.90
+    explanation_key: exp.fake_kyc_block
+    recommended_action_key: act.contact_bank_official
+    requires_contact_or_link: true
+    patterns:
+      hinglish:
+        - "(?:aapka|apka)\\s+(?:bank\\s+)?(?:khata|account|paytm|yono).{0,40}(?:kyc|pan).{0,40}(?:band|block|suspend)\\s+ho\\s+jayega"
+        - "(?:kyc|pan)\\s+(?:update|complete)\\s+(?:kare|karein|karo).{0,45}(?:warna|nahi\\s+to|otherwise).{0,35}(?:account|khata)\\s+(?:band|block)"
+      hi:
+        - "(?:केवाईसी|kyc).{0,35}(?:अपडेट|पूरा).{0,35}(?:खाता|अकाउंट).{0,25}(?:बंद|ब्लॉक)"
+    benign_context:
+      - "नजदीकी\\s+शाखा\\s+में\\s+जाएं"
+      - "nearest\\s+branch"
+
+  # 2. UPI Collect Request & Enter PIN to Receive Money
+  - id: upi_pin_to_receive_money
+    category: upi_collect_fraud
+    severity: critical
+    base_confidence: 0.94
+    explanation_key: exp.upi_pin_receive
+    recommended_action_key: act.never_enter_pin_to_receive
+    patterns:
+      en:
+        - "(?:enter|put|type|confirm)\\s+(?:your\\s+)?(?:upi\\s+)?pin\\s+(?:to|for)\\s+(?:receive|claim|get|credit)\\s+(?:money|cashback|refund|payment|rs|₹)"
+        - "(?:approve|accept)\\s+(?:the\\s+)?(?:upi\\s+)?(?:collect\\s+)?request\\s+(?:to|for)\\s+(?:receive|get|claim)"
+        - "(?:claim|receive)\\s+(?:your\\s+)?(?:cashback|refund|reward).{0,40}(?:click|tap).{0,30}(?:upi|gpay|phonepe|paytm)"
+      hinglish:
+        - "(?:paise|paisa|refund|cashback)\\s+(?:lene|paane|receive\\s+karne)\\s+ke\\s+liye.{0,35}(?:upi\\s+)?pin\\s+(?:dale|daalein|enter|bheje)"
+        - "(?:upi\\s+)?pin\\s+(?:daalo|daalein|enter\\s+karo).{0,35}(?:paise|amount|refund)\\s+(?:aayega|milega|credit)"
+      hi:
+        - "(?:पैसे|कैशबैक|रिफंड).{0,35}(?:पिन|pin)\\s*(?:डालें|दर्ज\\s*करें|भेजें)"
+    benign_context:
+      - "never\\s+(?:ask|share)\\s+(?:for\\s+)?(?:your\\s+)?(?:upi\\s+)?pin"
+
+  # 3. QR Code Payment Deception
+  - id: qr_code_receive_deception
+    category: qr_deception
+    severity: critical
+    base_confidence: 0.92
+    explanation_key: exp.qr_receive_scam
+    recommended_action_key: act.never_scan_qr_to_receive
+    patterns:
+      en:
+        - "(?:scan|use)\\s+(?:this\\s+|the\\s+)?qr\\s*(?:code)?\\s+(?:to|for)\\s+(?:receive|get|claim|accept)\\s+(?:payment|money|refund|advance|rs|₹)"
+        - "(?:army|military|olx).{0,40}qr\\s*(?:code)?.{0,40}(?:receive|payment|transfer)"
+      hinglish:
+        - "qr\\s*(?:code)?\\s+scan\\s+(?:karo|kare|karein).{0,35}(?:paise|payment|refund|advance)\\s+(?:milega|aayega|receive)"
+      hi:
+        - "(?:क्यूआर|qr)\\s*(?:कोड)?\\s*स्कैन.{0,35}(?:पैसे|पेमेंट)\\s*(?:मिलेंगे|आएंगे)"
+    benign_context:
+      - "scan\\s+qr\\s+to\\s+pay\\s+merchant"
+
+  # 4. Digital Arrest & Fake Police / CBI / TRAI / Customs Coercion
+  - id: digital_arrest_authority_scam
+    category: digital_arrest
+    severity: critical
+    base_confidence: 0.95
+    explanation_key: exp.digital_arrest
+    recommended_action_key: act.hang_up_dial_1930
+    patterns:
+      en:
+        - "digital\\s+arrest"
+        - "(?:cbi|trai|ncb|enforcement\\s+directorate|cyber\\s+crime|mumbai\\s+police|delhi\\s+police).{0,60}(?:arrest|warrant|money\\s+laundering|drugs|illegal\\s+parcel|aadhaar\\s+misuse|video\\s+call|skype)"
+        - "(?:trai|telecom).{0,45}(?:sim|mobile\\s+number)\\s+(?:will\\s+be\\s+)?(?:disconnected|blocked)\\s+(?:in\\s+)?\\d+\\s+hours.{0,45}(?:press\\s+\\d|police|case)"
+        - "(?:stay\\s+on\\s+video\\s+call|do\\s+not\\s+disconnect\\s+call|do\\s+not\\s+tell\\s+anyone).{0,50}(?:police|cbi|verification|court)"
+      hinglish:
+        - "(?:cbi|police|trai|court).{0,45}(?:digital\\s+arrest|warrant|girftari|giraftari|case\\s+darj)"
+      hi:
+        - "(?:डिजिटल\\s+अरेस्ट|गिरफ्तारी\\s+वारंट|सीबीआई|ट्राई).{0,40}(?:वीडियो\\s+कॉल|बंद|मामला)"
+    benign_context:
+      - "cybercrime\\.gov\\.in"
+      - "awareness\\s+advisory"
+
+  # 5. Fake Courier & Customs Charges
+  - id: courier_customs_parcel_scam
+    category: courier_customs
+    severity: critical
+    base_confidence: 0.88
+    explanation_key: exp.courier_customs
+    recommended_action_key: act.verify_official_courier
+    patterns:
+      en:
+        - "(?:fedex|dhl|india\\s+post|bluedart|delhivery|customs).{0,60}(?:seized|held\\s+at\\s+customs|illegal\\s+items|drugs|passport|clearance\\s+fee|customs\\s+duty|pay\\s+(?:rs|₹|inr))"
+        - "(?:parcel|package|consignment).{0,45}(?:address\\s+incomplete|redelivery\\s+fee|customs\\s+charge).{0,45}(?:click|link|pay)"
+      hinglish:
+        - "(?:parcel|courier).{0,40}(?:customs|airport)\\s+(?:mein|me)\\s+(?:ruka|fasa|seize).{0,40}(?:fee|charge|paisa)"
+      hi:
+        - "(?:पार्सल|कूरियर).{0,35}(?:कस्टम|सीज|रोक).{0,35}(?:शुल्क|पेमेंट|लिंक)"
+    benign_context:
+      - "official\\s+tracking"
+      - "delhivery\\.com"
+      - "bluedart\\.com"
+
+  # 6. Fake Job / Internship Asking Registration or Training Fee
+  - id: fake_job_registration_fee
+    category: fake_job
+    severity: critical
+    base_confidence: 0.88
+    explanation_key: exp.fake_job_fee
+    recommended_action_key: act.never_pay_for_job
+    patterns:
+      en:
+        - "(?:work\\s+from\\s+home|part[-\\s]?time\\s+job|data\\s+entry|typing\\s+job|youtube\\s+like|amazon\\s+task|telegram\\s+task).{0,70}(?:earn\\s+(?:rs|₹|inr)|daily\\s+income|registration\\s+fee|security\\s+deposit|training\\s+fee)"
+        - "(?:selected|shortlisted)\\s+for\\s+(?:job|internship|offer\\s+letter).{0,55}(?:pay|deposit|transfer)\\s+(?:rs|₹|inr)?\\s*\\d+.{0,35}(?:registration|security|laptop|kit|refundable)"
+        - "(?:prepaid\\s+task|merchant\\s+task|vip\\s+task).{0,45}(?:deposit|recharge|commission|bonus)"
+      hinglish:
+        - "(?:ghar\\s+baithe|work\\s+from\\s+home|part\\s+time).{0,45}(?:kamaye|kamao|daily).{0,45}(?:registration|joining|security)\\s*(?:fee|fees|paisa)"
+      hi:
+        - "(?:घर\\s+बैठे|पार्ट\\s+टाइम).{0,35}(?:कमाएं|नौकरी).{0,35}(?:रजिस्ट्रेशन|फीस|शुल्क)"
+    benign_context:
+      - "we\\s+never\\s+charge\\s+any\\s+fee"
+
+  # 7. Electricity / Utility Disconnection Threats
+  - id: electricity_disconnection_scam
+    category: electricity_scam
+    severity: critical
+    base_confidence: 0.90
+    explanation_key: exp.electricity_disconnect
+    recommended_action_key: act.check_official_utility_app
+    requires_contact_or_link: true
+    patterns:
+      en:
+        - "(?:electricity|power|bijli|gas)(?:\\s+(?:connection|supply|meter))?\\s+(?:will\\s+be\\s+)?(?:disconnected|cut\\s+off)\\s+(?:tonight|today\\s+night|at\\s+\\d+(?::\\d+)?\\s*(?:pm|am)|within\\s+\\d+\\s+hours).{0,75}(?:previous\\s+month|bill\\s+not\\s+updated|call|contact)"
+        - "(?:dear\\s+consumer).{0,40}(?:electricity|power).{0,40}(?:disconnected|cut).{0,45}(?:officer|call|whatsapp)"
+      hinglish:
+        - "(?:aaj\\s+raat|today\\s+night).{0,35}(?:bijli|light|electricity|meter)(?:\\s+(?:meter|connection))?\\s+(?:kat|disconnect|band)\\s+(?:jayeg[ai]|ho\\s+jayeg[ai]).{0,60}(?:call|sampark|update)"
+      hi:
+        - "(?:बिजली|मीटर).{0,30}(?:कनेक्शन).{0,30}(?:आज\\s+रात|कट\\s+जाएगा|बंद).{0,35}(?:कॉल|संपर्क)"
+    benign_context:
+      - "pay\\s+via\\s+official\\s+portal"
+
+  # 8. APK Install & Remote-Access Screen-Share Fraud
+  - id: apk_remote_access_scam
+    category: apk_remote_access
+    severity: critical
+    base_confidence: 0.92
+    explanation_key: exp.apk_remote_access
+    recommended_action_key: act.never_install_apk_or_screenshare
+    patterns:
+      en:
+        - "(?:download|install)\\s+(?:this\\s+|the\\s+)?(?:app|file|update).{0,40}\\.apk\\b"
+        - "\\b(?:anydesk|teamviewer|quicksupport|rustdesk|airdroid)\\b.{0,55}(?:support|kyc|refund|bank|complaint|share\\s+(?:code|id|screen))"
+        - "\\bhttps?://[^\\s]+\\.apk\\b"
+      hinglish:
+        - "(?:anydesk|teamviewer|quicksupport).{0,45}(?:download|install)\\s+(?:karo|kare|karein).{0,40}(?:refund|kyc|complaint|code)"
+        - "(?:apk\\s+file|ye\\s+app)\\s+(?:install|download)\\s+(?:karo|karein)"
+      hi:
+        - "(?:एनीडेस्क|anydesk|teamviewer|apk).{0,35}(?:डाउनलोड|इंस्टॉल).{0,35}(?:कोड|स्क्रीन|रिफंड)"
+    benign_context:
+      - "play\\s+store\\s+only"
+
+  # Supporting medium-severity generic signal rules (cannot trigger HIGH_RISK alone)
+  - id: generic_urgency_with_payment_or_link
+    category: urgency_pressure
+    severity: medium
+    base_confidence: 0.65
+    explanation_key: exp.urgency_pressure
+    recommended_action_key: act.pause_and_verify
+    requires_contact_or_link: true
+    patterns:
+      en:
+        - "(?:last\\s+warning|final\\s+notice|within\\s+(?:2|12|24)\\s+hours|immediately).{0,55}(?:click|link|pay|verify|call)"
+      hinglish:
+        - "(?:turant|aaj\\s+hi|abhi).{0,40}(?:click|link|call|pay|bheje)"
+    benign_context:
+      - "if\\s+not\\s+done\\s+by\\s+you"
+      - "do\\s+not\\s+share"
+
+  - id: lottery_prize_tax_fee_scam
+    category: lottery_prize
+    severity: high
+    base_confidence: 0.85
+    explanation_key: exp.lottery_prize_fee
+    recommended_action_key: act.never_pay_to_claim_prize
+    patterns:
+      en:
+        - "(?:congratulations|kbc|lottery|lucky\\s+draw).{0,55}(?:won|winner).{0,55}(?:processing\\s+fee|tax|gst|claim\\s+fee|whatsapp)"
+      hinglish:
+        - "(?:kbc|lottery|inaam|prize).{0,45}(?:jeeta|jeete|winner).{0,45}(?:fee|tax|whatsapp|call)"
+    benign_context: []
+
+  - id: urgent_relative_impersonation_money
+    category: impersonation_urgency
+    severity: high
+    base_confidence: 0.82
+    explanation_key: exp.urgency_pressure
+    recommended_action_key: act.pause_and_verify
+    requires_contact_or_link: true
+    patterns:
+      en:
+        - "(?:my\\s+new\\s+number|hospital\\s+emergency|stuck\\s+at\\s+airport|boss\\s+in\\s+meeting).{0,60}(?:urgent|immediately|send\\s+(?:rs|₹|inr)|transfer|gpay|phonepe|upi)"
+      hinglish:
+        - "(?:mera\\s+naya\\s+number|emergency\\s+hai|hospital\\s+mein\\s+hoon).{0,55}(?:turant|abhi|paise|upi|bhej\\s+do)"
+    benign_context: []
