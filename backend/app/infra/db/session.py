@@ -63,6 +63,13 @@ def prepare_asyncpg_database_config(raw_url: str) -> tuple[str, dict[str, Any]]:
     elif hostname.endswith(".neon.tech"):
         connect_args["ssl"] = "require"
 
+    # Neon pooled endpoints run PgBouncer in transaction mode; both asyncpg and
+    # SQLAlchemy prepared statement caches must be disabled to avoid stmt collisions.
+    is_pooled = "-pooler." in hostname or parts.port == 6543
+    if is_pooled:
+        connect_args["statement_cache_size"] = 0
+        connect_args["prepared_statement_cache_size"] = 0
+
     cleaned_url = urlunsplit(
         (
             parts.scheme,

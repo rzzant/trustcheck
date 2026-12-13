@@ -85,17 +85,19 @@ def _parse_valid_ip(candidate: str) -> str | None:
 def extract_client_ip(request: Request, settings: Settings) -> str:
     """Resolve caller IP safely behind Render/Cloudflare edge proxies."""
     if settings.trust_proxy_headers:
-        for single_header in ("CF-Connecting-IP", "True-Client-IP", "X-Real-IP"):
-            val = _parse_valid_ip(request.headers.get(single_header, ""))
+        for edge_header in ("CF-Connecting-IP", "True-Client-IP"):
+            val = _parse_valid_ip(request.headers.get(edge_header, ""))
             if val is not None:
                 return val
 
+        # Read from the right side of X-Forwarded-For using trusted_proxy_hops so a client
+        # forging a leftmost X-Forwarded-For entry cannot bypass IP rate limits when proxies append.
         forwarded = request.headers.get("X-Forwarded-For", "").strip()
         if forwarded:
-            for part in forwarded.split(","):
-                val = _parse_valid_ip(part)
-                if val is not None:
-                    return val
+            valid_ips = [ip for part in forwarded.split(",") if (ip := _parse_valid_ip(part))]
+            if valid_ips:
+                idx = max(0, len(valid_ips) - settings.trusted_proxy_hops)
+                return valid_ips[idx]
 
     if request.client and request.client.host:
         return request.client.host

@@ -7,6 +7,7 @@ from PIL import Image, ImageOps
 from app.analyzers.ocr.base import OCRResult
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+MAX_OCR_DIMENSION = 2400  # Bound decoded pixel buffer so OCR peak RAM stays well under 512 MiB
 Image.MAX_IMAGE_PIXELS = 25_000_000  # Decompression-bomb guard
 
 
@@ -39,6 +40,11 @@ def validate_and_sanitize_image(raw_bytes: bytes) -> bytes:
             img.verify()
         with Image.open(io.BytesIO(raw_bytes)) as img:
             normalized = ImageOps.exif_transpose(img).convert("RGB")
+            if max(normalized.size) > MAX_OCR_DIMENSION:
+                normalized.thumbnail(
+                    (MAX_OCR_DIMENSION, MAX_OCR_DIMENSION),
+                    Image.Resampling.LANCZOS,
+                )
             out = io.BytesIO()
             # Re-encoding strips all EXIF, ICC, and embedded metadata chunks
             normalized.save(out, format="PNG", optimize=True)

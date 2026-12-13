@@ -45,6 +45,7 @@ class Settings(BaseSettings):
         ]
     )
     trust_proxy_headers: bool = True
+    trusted_proxy_hops: int = Field(default=1, ge=1, le=5)
 
     # Worker & Queue Tuning
     run_embedded_worker: bool = False

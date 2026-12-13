@@ -74,10 +74,18 @@ async def test_rate_limit_normal_exceeded_and_window_reset() -> None:
             assert g3.json()["error"]["code"] == "RATE_LIMIT_EXCEEDED"
             assert int(g3.headers["Retry-After"]) >= 1
 
-            # Different client IP behind Render proxy gets its own rate-limit bucket
+            # Changing forged leftmost X-Forwarded-For does NOT reset the rate limit
+            forged_blocked = await client.post(
+                "/v1/auth/guest",
+                headers={"X-Forwarded-For": "9.9.9.9, 127.0.0.1", "X-Real-IP": "8.8.8.8"},
+                json={"language": "en"},
+            )
+            assert forged_blocked.status_code == 429
+
+            # Different true client IP appended by proxy gets its own rate-limit bucket
             g_other_ip = await client.post(
                 "/v1/auth/guest",
-                headers={"X-Forwarded-For": "203.0.113.99, 10.0.0.1"},
+                headers={"X-Forwarded-For": "1.2.3.4, 203.0.113.99"},
                 json={"language": "en"},
             )
             assert g_other_ip.status_code == 201

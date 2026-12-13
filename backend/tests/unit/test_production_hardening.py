@@ -51,6 +51,21 @@ def test_neon_postgres_url_normalization_and_asyncpg_tls() -> None:
     )
     assert connect_args == {"ssl": "require"}
 
+    pooled_neon_url = (
+        "postgresql://neondb_owner:secret_pw@ep-cool-rain-123-pooler.us-east-2.aws.neon.tech/"
+        "neondb?sslmode=require&channel_binding=require"
+    )
+    cleaned_pooled, pooled_args = prepare_asyncpg_database_config(pooled_neon_url)
+    assert cleaned_pooled == (
+        "postgresql+asyncpg://neondb_owner:secret_pw@"
+        "ep-cool-rain-123-pooler.us-east-2.aws.neon.tech/neondb"
+    )
+    assert pooled_args == {
+        "ssl": "require",
+        "statement_cache_size": 0,
+        "prepared_statement_cache_size": 0,
+    }
+
     verify_url = "postgres://u:p@ep-abc.aws.neon.tech/db?sslmode=verify-full&application_name=api"
     cleaned_verify, verify_args = prepare_asyncpg_database_config(verify_url)
     assert cleaned_verify == "postgresql+asyncpg://u:p@ep-abc.aws.neon.tech/db?application_name=api"
@@ -87,19 +102,30 @@ def test_render_proxy_client_ip_extraction() -> None:
             }
         )
 
-    trusted = Settings(trust_proxy_headers=True)
-    # Render/Cloudflare CF-Connecting-IP overrides spoofed X-Forwarded-For
+    trusted = Settings(trust_proxy_headers=True, trusted_proxy_hops=1)
+    # Cloudflare CF-Connecting-IP overrides forged leftmost X-Forwarded-For and X-Real-IP
     req_cf = _req(
         [
-            (b"x-forwarded-for", b"1.2.3.4, 198.51.100.2"),
+            (b"x-forwarded-for", b"1.2.3.4, 203.0.113.42"),
+            (b"x-real-ip", b"9.9.9.9"),
             (b"cf-connecting-ip", b"203.0.113.42"),
         ]
     )
     assert extract_client_ip(req_cf, trusted) == "203.0.113.42"
 
-    # Leftmost valid IP in X-Forwarded-For when CF-Connecting-IP absent
-    req_xff = _req([(b"x-forwarded-for", b"invalid, 198.51.100.77, 10.0.0.2")])
+    # Ignore X-Real-IP and forged leftmost X-Forwarded-For; use proxy-appended hop
+    req_xff = _req(
+        [
+            (b"x-real-ip", b"8.8.8.8"),
+            (b"x-forwarded-for", b"1.2.3.4, invalid, 198.51.100.77"),
+        ]
+    )
     assert extract_client_ip(req_xff, trusted) == "198.51.100.77"
+
+    # Two-hop proxy chain (<forged>, <real_client>, <internal_proxy>) with trusted_proxy_hops=2
+    two_hop = Settings(trust_proxy_headers=True, trusted_proxy_hops=2)
+    req_two = _req([(b"x-forwarded-for", b"1.2.3.4, 198.51.100.77, 10.0.0.2")])
+    assert extract_client_ip(req_two, two_hop) == "198.51.100.77"
 
     # When proxy headers disabled, ignore headers and use direct socket host
     untrusted = Settings(trust_proxy_headers=False)
