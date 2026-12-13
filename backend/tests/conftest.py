@@ -22,11 +22,22 @@ def test_settings() -> Settings:
     )
 
 
+async def _clear_rate_limit_keys(app: object) -> None:
+    redis = getattr(getattr(app, "state", None), "redis", None)
+    if redis is None:
+        return
+    keys = [key async for key in redis.scan_iter("trustcheck:rl:*")]
+    if keys:
+        await redis.delete(*keys)
+
+
 @pytest.fixture
 async def api_client(test_settings: Settings) -> AsyncIterator[AsyncClient]:
     """Provide an AsyncClient wired to a real Postgres + Redis FastAPI lifespan."""
     app = create_app(settings_override=test_settings)
     async with app.router.lifespan_context(app):
+        await _clear_rate_limit_keys(app)
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://testserver") as client:
             yield client
+        await _clear_rate_limit_keys(app)

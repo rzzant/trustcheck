@@ -3,7 +3,7 @@ from typing import Any
 from uuid import UUID
 
 from arq.connections import RedisSettings
-from arq.cron import cron
+from arq.cron import CronJob, cron
 
 from app.analyzers.ocr.tesseract import TesseractOCRProvider
 from app.analyzers.rules.engine import RuleEngineAnalyzer
@@ -18,10 +18,25 @@ from app.services.check_service import OCR_TMP_KEY_PREFIX, CheckService
 logger = get_logger(__name__)
 
 
+def build_heartbeat_cron(interval_seconds: int) -> CronJob:
+    """Create a periodic arq cron job matching the configured heartbeat interval."""
+    if interval_seconds < 60:
+        seconds = set(range(0, 60, max(5, interval_seconds)))
+        return cron(emit_heartbeat, second=seconds, run_at_startup=True, keep_result=0)
+
+    minute_step = max(1, interval_seconds // 60)
+    if minute_step == 1:
+        return cron(emit_heartbeat, second={0}, run_at_startup=True, keep_result=0)
+
+    minutes = set(range(0, 60, min(30, minute_step)))
+    return cron(emit_heartbeat, minute=minutes, second={0}, run_at_startup=True, keep_result=0)
+
+
 async def emit_heartbeat(ctx: dict[str, Any]) -> None:
     """Publish worker liveness heartbeat in Redis for /ready inspection."""
     redis = ctx["redis"]
-    await redis.set(WORKER_HEARTBEAT_KEY, "alive", ex=90)
+    ttl_seconds = int(ctx.get("heartbeat_ttl_seconds", 150))
+    await redis.set(WORKER_HEARTBEAT_KEY, "alive", ex=ttl_seconds)
 
 
 async def process_image_check(ctx: dict[str, Any], check_id_str: str) -> None:
@@ -63,6 +78,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["db"] = db
     ctx["app_redis"] = app_redis
     ctx["ocr"] = TesseractOCRProvider(languages="eng+hin")
+    ctx["heartbeat_ttl_seconds"] = max(90, settings.arq_heartbeat_interval_seconds * 2 + 30)
     ctx["check_service"] = CheckService(
         settings=settings,
         analyzers=[rule_analyzer, url_analyzer],
@@ -70,7 +86,11 @@ async def startup(ctx: dict[str, Any]) -> None:
         explainer=TemplateExplanationProvider(),
     )
     await emit_heartbeat(ctx)
-    logger.info("worker_started")
+    logger.info(
+        "worker_started",
+        poll_delay_seconds=settings.arq_poll_delay_seconds,
+        heartbeat_interval_seconds=settings.arq_heartbeat_interval_seconds,
+    )
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
@@ -81,11 +101,15 @@ async def shutdown(ctx: dict[str, Any]) -> None:
     logger.info("worker_stopped")
 
 
+_boot_settings = get_settings()
+
+
 class WorkerSettings:
     """arq worker configuration handling async OCR checks and liveness heartbeat."""
 
-    redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
+    redis_settings = RedisSettings.from_dsn(_boot_settings.redis_url)
+    poll_delay = _boot_settings.arq_poll_delay_seconds
     functions = [process_image_check]
     on_startup = startup
     on_shutdown = shutdown
-    cron_jobs = [cron(emit_heartbeat, second={0, 30})]
+    cron_jobs = [build_heartbeat_cron(_boot_settings.arq_heartbeat_interval_seconds)]

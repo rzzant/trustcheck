@@ -1,0 +1,93 @@
+import ssl
+import sys
+
+import pytest
+from app.core.config import Settings
+from app.entrypoint import ProcessSpec, build_process_specs, run_supervisor
+from app.infra.db.session import prepare_asyncpg_database_config
+from app.workers.main import build_heartbeat_cron
+from pydantic import ValidationError
+
+pytestmark = pytest.mark.unit
+
+
+def _prod_base_kwargs() -> dict[str, object]:
+    return {
+        "environment": "production",
+        "jwt_secret_key": "prod-super-strong-jwt-secret-key-at-least-32-chars",
+        "indicator_pepper": "prod-strong-hmac-pepper-at-least-16",
+        "metrics_token": "prod-metrics-secret-token-value",
+        "cors_origins": ["https://trustcheck.example"],
+    }
+
+
+def test_production_rejects_default_secrets_and_allows_strong_secrets() -> None:
+    valid = Settings(**_prod_base_kwargs())  # type: ignore[arg-type]
+    assert valid.environment == "production"
+
+    for bad_field in ("jwt_secret_key", "indicator_pepper", "metrics_token"):
+        kwargs = _prod_base_kwargs()
+        kwargs.pop(bad_field)
+        with pytest.raises(ValidationError):
+            Settings(**kwargs)  # type: ignore[arg-type]
+
+    empty_cors = _prod_base_kwargs()
+    empty_cors["cors_origins"] = []
+    with pytest.raises(ValidationError):
+        Settings(**empty_cors)  # type: ignore[arg-type]
+
+
+def test_neon_postgres_url_normalization_and_asyncpg_tls() -> None:
+    neon_url = (
+        "postgresql://neondb_owner:secret_pw@ep-cool-rain-123.us-east-2.aws.neon.tech/"
+        "neondb?sslmode=require&channel_binding=require"
+    )
+    cleaned, connect_args = prepare_asyncpg_database_config(neon_url)
+    assert cleaned == (
+        "postgresql+asyncpg://neondb_owner:secret_pw@"
+        "ep-cool-rain-123.us-east-2.aws.neon.tech/neondb"
+    )
+    assert connect_args == {"ssl": "require"}
+
+    verify_url = "postgres://u:p@ep-abc.aws.neon.tech/db?sslmode=verify-full&application_name=api"
+    cleaned_verify, verify_args = prepare_asyncpg_database_config(verify_url)
+    assert cleaned_verify == "postgresql+asyncpg://u:p@ep-abc.aws.neon.tech/db?application_name=api"
+    assert isinstance(verify_args["ssl"], ssl.SSLContext)
+    assert verify_args["ssl"].verify_mode == ssl.CERT_REQUIRED
+    assert verify_args["ssl"].check_hostname is True
+
+    local_url = "postgresql+asyncpg://trustcheck:pw@postgres:5432/trustcheck"
+    cleaned_local, local_args = prepare_asyncpg_database_config(local_url)
+    assert cleaned_local == local_url
+    assert local_args == {}
+
+
+def test_heartbeat_cron_respects_intervals() -> None:
+    cron_30 = build_heartbeat_cron(30)
+    assert cron_30.second == {0, 30}
+    assert cron_30.run_at_startup is True
+
+    cron_60 = build_heartbeat_cron(60)
+    assert cron_60.second == {0}
+    assert cron_60.run_at_startup is True
+
+
+def test_embedded_worker_process_specs_and_failure_isolation() -> None:
+    base = _prod_base_kwargs()
+    standalone = build_process_specs(Settings(**base), port="10000")  # type: ignore[arg-type]
+    assert [s.name for s in standalone] == ["api"]
+    assert "10000" in standalone[0].cmd
+
+    embedded = build_process_specs(
+        Settings(**base, run_embedded_worker=True),  # type: ignore[arg-type]
+        port="10000",
+    )
+    assert [s.name for s in embedded] == ["api", "worker"]
+
+    # If one supervised child crashes, supervisor terminates its sibling and exits non-zero
+    crash_specs = [
+        ProcessSpec(name="api", cmd=(sys.executable, "-c", "import time; time.sleep(30)")),
+        ProcessSpec(name="worker", cmd=(sys.executable, "-c", "import sys; sys.exit(2)")),
+    ]
+    exit_code = run_supervisor(crash_specs, poll_interval_seconds=0.05)
+    assert exit_code == 2

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.security import decode_access_token
+from app.infra.redis.rate_limit import SlidingWindowRateLimiter
 from app.models.user import User
 from app.services.auth_service import AuthService
 from app.services.check_service import CheckService
@@ -29,6 +30,10 @@ def get_auth_service(request: Request) -> AuthService:
 
 def get_check_service(request: Request) -> CheckService:
     return request.app.state.check_service  # type: ignore[no-any-return]
+
+
+def get_rate_limiter(request: Request) -> SlidingWindowRateLimiter:
+    return request.app.state.rate_limiter  # type: ignore[no-any-return]
 
 
 async def _resolve_user_from_bearer(

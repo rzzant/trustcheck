@@ -17,6 +17,7 @@ from app.core.metrics import HTTP_REQUESTS_TOTAL
 from app.infra.db.session import DatabaseManager
 from app.infra.llm.template_provider import TemplateExplanationProvider
 from app.infra.redis.client import create_redis_client
+from app.infra.redis.rate_limit import SlidingWindowRateLimiter
 from app.services.auth_service import AuthService
 from app.services.check_service import CheckService
 
@@ -45,6 +46,10 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         app.state.db = db
         app.state.redis = redis
         app.state.arq_pool = arq_pool
+        app.state.rate_limiter = SlidingWindowRateLimiter(
+            redis,
+            pepper=settings.indicator_pepper,
+        )
         app.state.auth_service = AuthService(settings)
         app.state.check_service = CheckService(
             settings=settings,

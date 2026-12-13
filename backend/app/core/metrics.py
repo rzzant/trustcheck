@@ -18,3 +18,9 @@ ANALYZER_DURATION_SECONDS = Histogram(
     ["analyzer", "status"],
     buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0),
 )
+
+RATE_LIMIT_REJECTIONS_TOTAL = Counter(
+    "trustcheck_rate_limit_rejections_total",
+    "Total requests rejected by sliding-window rate limiter or Redis outage fail-closed guard",
+    ["scope", "reason"],
+)

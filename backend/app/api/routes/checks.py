@@ -19,8 +19,16 @@ from app.analyzers.ocr.tesseract import (
     InvalidImageError,
     validate_and_sanitize_image,
 )
-from app.api.deps import get_check_service, get_current_user, get_db_session
+from app.api.deps import (
+    get_app_settings,
+    get_check_service,
+    get_current_user,
+    get_db_session,
+    get_rate_limiter,
+)
+from app.core.config import Settings
 from app.core.errors import AppError
+from app.infra.redis.rate_limit import SlidingWindowRateLimiter, apply_rate_limit_headers
 from app.models.user import User
 from app.schemas.check import (
     AsyncCheckAcceptedResponse,
@@ -37,12 +45,27 @@ router = APIRouter(prefix="/v1/checks", tags=["checks"])
 
 @router.post("/text", response_model=CheckResultResponse)
 async def check_text(
+    response: Response,
     body: TextCheckRequest,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
     check_service: CheckService = Depends(get_check_service),
+    rate_limiter: SlidingWindowRateLimiter = Depends(get_rate_limiter),
+    settings: Settings = Depends(get_app_settings),
 ) -> CheckResultResponse:
+    limit = (
+        settings.rate_limit_check_guest_max
+        if current_user.is_guest
+        else settings.rate_limit_check_user_max
+    )
+    rl = await rate_limiter.check_and_consume(
+        scope="check_text",
+        subject=str(current_user.id),
+        limit=limit,
+        window_seconds=settings.rate_limit_check_window_seconds,
+    )
+    apply_rate_limit_headers(response, rl)
     return await check_service.check_text(
         session,
         user=current_user,
@@ -55,12 +78,27 @@ async def check_text(
 
 @router.post("/url", response_model=CheckResultResponse)
 async def check_url(
+    response: Response,
     body: URLCheckRequest,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
     check_service: CheckService = Depends(get_check_service),
+    rate_limiter: SlidingWindowRateLimiter = Depends(get_rate_limiter),
+    settings: Settings = Depends(get_app_settings),
 ) -> CheckResultResponse:
+    limit = (
+        settings.rate_limit_check_guest_max
+        if current_user.is_guest
+        else settings.rate_limit_check_user_max
+    )
+    rl = await rate_limiter.check_and_consume(
+        scope="check_url",
+        subject=str(current_user.id),
+        limit=limit,
+        window_seconds=settings.rate_limit_check_window_seconds,
+    )
+    apply_rate_limit_headers(response, rl)
     return await check_service.check_url(
         session,
         user=current_user,
@@ -77,13 +115,29 @@ async def check_url(
 )
 async def check_image(
     request: Request,
+    response: Response,
     file: UploadFile = File(...),
     language: LanguageCode = Form(default="en"),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
     check_service: CheckService = Depends(get_check_service),
+    rate_limiter: SlidingWindowRateLimiter = Depends(get_rate_limiter),
+    settings: Settings = Depends(get_app_settings),
 ) -> AsyncCheckAcceptedResponse:
+    limit = (
+        settings.rate_limit_image_guest_max
+        if current_user.is_guest
+        else settings.rate_limit_image_user_max
+    )
+    rl = await rate_limiter.check_and_consume(
+        scope="check_image",
+        subject=str(current_user.id),
+        limit=limit,
+        window_seconds=settings.rate_limit_image_window_seconds,
+    )
+    apply_rate_limit_headers(response, rl)
+
     chunks: list[bytes] = []
     total = 0
     while True:

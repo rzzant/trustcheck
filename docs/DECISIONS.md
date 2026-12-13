@@ -33,3 +33,17 @@
 - **Context**: `api` and `worker` run as separate containers without a shared local filesystem volume, and raw images must never be persisted long-term.
 - **Decision**: After magic-byte validation, decompression-bomb checks, and EXIF-stripping re-encoding, `api` stores the sanitized PNG bytes in Redis under `trustcheck:ocr:tmp:{check_id}` with a 300s TTL and `worker` deletes the key in a `finally:` block immediately after OCR completes.
 - **Trade-offs**: Caps image payload overhead cleanly at <=5 MB in Redis without requiring S3/MinIO object storage in the MVP, while guaranteeing automatic expiry even if a worker crashes mid-job.
+
+## ADR-007: Production Hardening, Free-Tier Embedded Worker & 15s ARQ Polling Trade-off
+- **Context**: Free container PaaS plans (e.g., Render Free Web Service, 512 MB RAM) do not provide a free standalone Background Worker container ($7/mo), and serverless Redis free tiers (Upstash Free) cap monthly commands at 500,000. Meanwhile, managed Postgres (Neon) uses `postgresql://...` with `sslmode=require` and `channel_binding=require`, which breaks un-normalized `asyncpg` connections.
+- **Decision**:
+  1. Reject default dev secrets (`JWT_SECRET_KEY`, `INDICATOR_PEPPER`, `METRICS_TOKEN`) at startup whenever `ENVIRONMENT=production`.
+  2. Normalize Postgres DSNs (`prepare_asyncpg_database_config`) in both `DatabaseManager` and `alembic/env.py`, mapping `sslmode=require` / `verify-full` to `asyncpg` TLS `connect_args` and stripping unsupported `libpq` params.
+  3. Add a supervised entrypoint (`app.entrypoint`) supporting dynamic `$PORT` and `RUN_EMBEDDED_WORKER=true` that monitors both `uvicorn` and `arq` child processes—if either exits unexpectedly, the sibling is terminated and the container exits non-zero so it never fails silently.
+  4. Make `arq_poll_delay_seconds` and `arq_heartbeat_interval_seconds` env-configurable (`15.0`s polling recommended initially in free-tier production).
+- **Trade-offs**: Setting `ARQ_POLL_DELAY_SECONDS=15.0` cuts idle Redis polling from millions of commands/month down to ~175k commands/month (fitting comfortably inside Upstash's 500k free monthly quota alongside rate limiting and URL caching), at the cost of **0–15 seconds** additional queue wait latency before an uploaded screenshot begins OCR. Once moved to a dedicated Redis/worker tier, lowering `ARQ_POLL_DELAY_SECONDS=0.5` restores sub-second dequeue latency with zero code changes.
+
+## ADR-008: Fail-Closed Redis Sliding-Window Rate Limiting
+- **Context**: Public unauthenticated guest creation (`POST /v1/auth/guest`), login (`POST /v1/auth/login`), URL unrolling (`POST /v1/checks/url`), and CPU-heavy image OCR (`POST /v1/checks/image`) must be protected against abuse once deployed publicly.
+- **Decision**: Implemented an atomic Lua sliding-window sorted-set limiter (`SlidingWindowRateLimiter`) keyed by HMAC-SHA256 subject hashes (IP / IP+email / user_id) returning `X-RateLimit-*` and `Retry-After` headers. If Redis is unreachable, rate-limited endpoints **fail closed with HTTP `503 RATE_LIMIT_UNAVAILABLE`**, while `/health` remains `200` and `/ready` reports `503`.
+- **Trade-offs**: A Redis outage temporarily blocks new guest/login/check mutations rather than leaving public OCR/URL endpoints unthrottled; this prioritizes cost, SSRF/DoS protection, and predictable failure behavior over silent bypass.
