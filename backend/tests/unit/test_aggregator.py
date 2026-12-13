@@ -155,14 +155,28 @@ def test_looks_suspicious_and_ml_cap() -> None:
                 source=AnalyzerSource.RULES,
                 status=AnalyzerStatus.COMPLETED,
                 findings=(
-                    _finding(severity=Severity.MEDIUM, confidence=0.9, indicator="m1"),
-                    _finding(severity=Severity.MEDIUM, confidence=0.9, indicator="m2"),
+                    _finding(severity=Severity.MEDIUM, confidence=0.65, indicator="m1"),
+                    _finding(severity=Severity.MEDIUM, confidence=0.65, indicator="m2"),
                 ),
             )
         ],
         config=AggregatorConfig(),
     )
     assert weighted_medium.verdict == Verdict.LOOKS_SUSPICIOUS
+
+    single_medium = aggregate_findings(
+        normalized_text_length=80,
+        analyzer_results=[
+            AnalyzerResult(
+                name="url_intelligence",
+                source=AnalyzerSource.URL,
+                status=AnalyzerStatus.COMPLETED,
+                findings=(_finding(severity=Severity.MEDIUM, confidence=0.65, indicator="m1"),),
+            )
+        ],
+        config=AggregatorConfig(),
+    )
+    assert single_medium.verdict == Verdict.NO_OBVIOUS_RED_FLAGS
 
 
 def test_no_obvious_red_flags_when_empty() -> None:

@@ -7,6 +7,10 @@ cases:
     category: fake_kyc
     expected_verdict: HIGH_RISK
     text: "Aapka HDFC bank khata aaj band ho jayega kyunki KYC pending hai. Turant KYC update karein warna account block ho jayega: http://hdfc-kyc[.]in/verify"
+  - id: scam_kyc_sbi_hinglish_no_url
+    category: fake_kyc
+    expected_verdict: HIGH_RISK
+    text: "Aapka SBI khata KYC update na karne par aaj band ho jayega. Turant call karein +919876543210."
   - id: scam_kyc_paytm_hi
     category: fake_kyc
     expected_verdict: HIGH_RISK
@@ -79,3 +83,51 @@ cases:
     category: lottery_prize
     expected_verdict: LOOKS_SUSPICIOUS
     text: "Congratulations! Aapne KBC lucky draw mein 25 lakh lottery jeeta hai. Claim karne ke liye WhatsApp +919988776655 par processing fee bhejein."
+  - id: scam_kyc_hinglish_khaata_khatam
+    category: fake_kyc
+    expected_verdict: HIGH_RISK
+    text: "Aapka SBI khaata KYC update na karne par aaj khatam ho jayega. Turant call karein +91 987 654 3210."
+  - id: scam_kyc_hinglish_flipped_order
+    category: fake_kyc
+    expected_verdict: HIGH_RISK
+    text: "Aapka SBI khata aaj band ho jayega, turant apna KYC update karein +919876543210 par call karke."
+  - id: scam_kyc_hinglish_bitly_bare
+    category: fake_kyc
+    expected_verdict: HIGH_RISK
+    text: "Aapka HDFC bank khata aaj band ho jayega kyunki KYC pending hai. Turant KYC update karein: bit.ly/hdfc-kyc"
+  - id: scam_kyc_hindi_flipped_digits
+    category: fake_kyc
+    expected_verdict: HIGH_RISK
+    text: "आपका एसबीआई खाता आज बंद हो जाएगा क्योंकि आपका केवाईसी अधूरा है। कॉल करें +९१ ९८७६५४३२१०"
+  - id: scam_upi_hinglish_collect
+    category: upi_collect_fraud
+    expected_verdict: HIGH_RISK
+    text: "Rs 1500 cashback claim karne ke liye PhonePe par collect request accept karein."
+  - id: scam_qr_hinglish_karke
+    category: qr_deception
+    expected_verdict: HIGH_RISK
+    text: "Yeh QR code scan karke Rs 5000 advance receive karein."
+  - id: scam_digital_arrest_hindi_short
+    category: digital_arrest
+    expected_verdict: HIGH_RISK
+    text: "सीबीआई की तरफ से आप डिजिटल अरेस्ट में हैं, स्काइप वीडियो कॉल पर जुड़े रहें।"
+  - id: scam_electricity_hinglish_order
+    category: electricity_scam
+    expected_verdict: HIGH_RISK
+    text: "Aapka bijali connection aaj raat 9 baje kat jayega, bill update karne ke liye 9876509876 par call karein."
+  - id: scam_job_telegram_task_hinglish
+    category: fake_job
+    expected_verdict: HIGH_RISK
+    text: "Telegram par YouTube video like task karke roz 2000 kamayein, pehle 1000 deposit karein."
+  - id: scam_apk_hinglish_code
+    category: apk_remote_access
+    expected_verdict: HIGH_RISK
+    text: "Refund ke liye AnyDesk code bhejo +919876543210 par."
+  - id: scam_impersonation_emergency_no_upi
+    category: impersonation_urgency
+    expected_verdict: LOOKS_SUSPICIOUS
+    text: "Papa hospital emergency hai, urgent Rs 10000 GPay kar do mera naya number +919876543210 hai."
+  - id: scam_urgency_plus_bitly
+    category: urgency_pressure
+    expected_verdict: LOOKS_SUSPICIOUS
+    text: "Turant click karein bit.ly/claim-bonus warna offer expire ho jayega."

@@ -29,3 +29,19 @@ cases:
     text: "IRCTC: Ticket booked for Train 12952 on 20-Dec-26, PNR 2849103847, Coach B2 Seat 32. Happy Journey."
   - id: benign_upi_security_reminder
     text: "Paytm Safety Tip: Never share your UPI PIN or OTP with anyone claiming to offer cashback or refunds."
+  - id: benign_upi_ref_12_digits
+    text: "Paid Rs 500 to Zomato via UPI. Ref 987654321012."
+  - id: benign_digital_arrest_short_awareness
+    text: "Police or CBI never conduct digital arrest. Stay alert!"
+  - id: benign_sbi_official_kyc_portal
+    text: "Dear SBI Customer, please visit your nearest SBI branch or login to https://onlinesbi.sbi.bank.in for periodic KYC update. Do not share OTP."
+  - id: benign_bescom_official_reminder
+    text: "BESCOM Reminder: Your monthly electricity bill of Rs 1,240 is due on 20-Dec-2026. Pay via official BESCOM portal https://bescom.karnataka.gov.in."
+  - id: benign_hinglish_friend_plan
+    text: "Bhai aaj raat 9 baje ghar aa jana, part time project discuss karna hai."
+  - id: benign_hinglish_branch_kyc
+    text: "SBI branch mein jaakar apna KYC update karwa lena kal subah."
+  - id: benign_hindi_bank_debit
+    text: "प्रिय ग्राहक, आपके खाते से ₹1,200 UPI द्वारा डेबिट हुए हैं। यदि आपने नहीं किया तो 1800112211 पर कॉल करें।"
+  - id: benign_unrelated_taxis_and_apis
+    text: "Book airport cabs online at https://www.taxis.com or check API docs at https://apis.com/docs."

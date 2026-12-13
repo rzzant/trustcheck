@@ -24,6 +24,12 @@ class RuleEngineAnalyzer:
         if not text:
             return []
 
+        match_targets = (
+            (text, normalized.lowercased_text)
+            if normalized.lowercased_text and normalized.lowercased_text != text
+            else (text,)
+        )
+
         has_contact_or_link = bool(normalized.urls or normalized.phones or normalized.upi_ids)
         findings: list[Finding] = []
 
@@ -34,11 +40,14 @@ class RuleEngineAnalyzer:
 
             matched_snippet: str | None = None
             matched_lang: str | None = None
-            for lang, regex in compiled.compiled_patterns:
-                match = regex.search(text)
-                if match:
-                    matched_snippet = match.group(0)
-                    matched_lang = lang
+            for target_text in match_targets:
+                for lang, regex in compiled.compiled_patterns:
+                    match = regex.search(target_text)
+                    if match:
+                        matched_snippet = match.group(0)
+                        matched_lang = lang
+                        break
+                if matched_snippet is not None:
                     break
 
             if matched_snippet is None:
@@ -46,7 +55,11 @@ class RuleEngineAnalyzer:
 
             confidence = defn.base_confidence
             severity = defn.severity
-            benign_hit = any(b.search(text) for b in compiled.compiled_benign)
+            benign_hit = any(
+                b.search(target_text)
+                for target_text in match_targets
+                for b in compiled.compiled_benign
+            )
             if benign_hit:
                 confidence = max(0.15, round(confidence - defn.benign_penalty, 2))
                 if severity == Severity.CRITICAL and confidence < 0.75:

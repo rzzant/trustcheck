@@ -1,4 +1,6 @@
+import asyncio
 import json
+import re
 from dataclasses import dataclass
 from typing import Protocol
 from urllib.parse import urlparse
@@ -83,6 +85,33 @@ _OFFICIAL_BRAND_DOMAINS: dict[str, tuple[str, ...]] = {
 }
 
 _BRAND_KEYWORDS = tuple(_OFFICIAL_BRAND_DOMAINS.keys())
+_BRAND_LABEL_SPLIT_RE = re.compile(r"[.\-]+")
+_PHISHING_BRAND_AFFIXES = (
+    "kyc",
+    "bank",
+    "login",
+    "verify",
+    "update",
+    "alert",
+    "secure",
+    "support",
+    "care",
+    "help",
+    "pay",
+    "card",
+    "yono",
+    "online",
+    "netbanking",
+    "refund",
+    "reward",
+    "claim",
+    "customs",
+    "parcel",
+    "app",
+    "upi",
+    "my",
+    "official",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,21 +171,43 @@ def _is_official_domain(host: str, brand: str) -> bool:
     return any(host == dom or host.endswith(f".{dom}") for dom in official_list)
 
 
+def _host_matches_brand_token(host: str, brand: str) -> bool:
+    """Match brand on token boundaries or brand+affix compounds, avoiding words like 'taxis'."""
+    tokens = [tok for tok in _BRAND_LABEL_SPLIT_RE.split(host) if tok]
+    if brand in tokens:
+        return True
+    if len(brand) >= 5 and brand in host:
+        return True
+    for tok in tokens:
+        if len(brand) < len(tok) and (tok.startswith(brand) or tok.endswith(brand)):
+            remainder = tok[len(brand) :] if tok.startswith(brand) else tok[: -len(brand)]
+            if any(affix in remainder for affix in _PHISHING_BRAND_AFFIXES):
+                return True
+    return False
+
+
 def _detect_brand_impersonation(host: str) -> tuple[str, str] | None:
     """Return (brand, reason) if host impersonates a known Indian brand."""
+    deconfused_host = _deconfuse_domain_label(host)
+    host_labels = [part for part in deconfused_host.split(".")[:-1] if part and part != "www"]
+
     for brand, official_domains in _OFFICIAL_BRAND_DOMAINS.items():
         if _is_official_domain(host, brand):
             return None
 
-        deconfused_host = _deconfuse_domain_label(host)
-        if brand in host or brand in deconfused_host:
+        if _host_matches_brand_token(host, brand) or _host_matches_brand_token(
+            deconfused_host, brand
+        ):
             return brand, f"Uses '{brand}' outside official domains ({official_domains[0]})"
 
-        host_sld = deconfused_host.split(".")[0]
-        for official in official_domains:
-            official_sld = official.split(".")[0]
-            if len(official_sld) >= 4 and _damerau_levenshtein(host_sld, official_sld) <= 1:
-                return brand, f"Closely mimics official domain '{official}'"
+        for candidate_label in host_labels:
+            for official in official_domains:
+                official_sld = official.split(".")[0]
+                if (
+                    len(official_sld) >= 5
+                    and _damerau_levenshtein(candidate_label, official_sld) <= 1
+                ):
+                    return brand, f"Closely mimics official domain '{official}'"
     return None
 
 
@@ -201,7 +252,14 @@ class URLIntelligenceAnalyzer:
             except Exception as exc:  # noqa: BLE001
                 logger.warning("url_cache_read_failed", exc_type=type(exc).__name__)
 
-        trace = await safe_unroll_redirects(url, hop_timeout=1.5, total_timeout=3.5)
+        try:
+            trace = await asyncio.wait_for(
+                safe_unroll_redirects(url, hop_timeout=1.0, total_timeout=1.5),
+                timeout=1.8,
+            )
+        except TimeoutError:
+            logger.warning("url_probe_timeout")
+            return None
         if self._redis is not None:
             try:
                 payload = {
@@ -437,7 +495,8 @@ class URLIntelligenceAnalyzer:
         all_findings: list[Finding] = []
         seen_indicators: set[tuple[str, str]] = set()
         for url in normalized.urls[:5]:
-            url_findings, _ = await self.analyze_single_url(url)
+            candidate = url if "://" in url else f"https://{url}"
+            url_findings, _ = await self.analyze_single_url(candidate)
             for f in url_findings:
                 key = (f.indicator, f.evidence)
                 if key not in seen_indicators:

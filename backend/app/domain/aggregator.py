@@ -17,7 +17,7 @@ class AggregatorConfig:
     min_normalized_text_length: int = 6
     min_ocr_confidence: float = 0.60
     high_risk_confidence_threshold: float = 0.80
-    suspicious_medium_weight_threshold: float = 1.0
+    suspicious_medium_weight_threshold: float = 0.75
     medium_severity_weight: float = 0.6
     low_severity_weight: float = 0.2
 

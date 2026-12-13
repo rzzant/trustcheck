@@ -38,3 +38,17 @@ def test_masking_hides_pii_and_query_params() -> None:
     assert mask_phone("+919876543210") == "+91******3210"
     assert mask_upi("fraudster@ybl") == "fr***@ybl"
     assert mask_url("https://phish.in/kyc?token=secret123#frag") == "phish.in/kyc"
+
+
+def test_normalizes_hinglish_in_place_devanagari_digits_spaced_dots_and_bare_shorteners() -> None:
+    raw = (
+        "Aapka SBI khaata aaj khatam ho jaega. "
+        "Call +९१ ९८७ ६५४ ३२१० or open bit.ly/sbi-kyc and hdfc-alert [.] xyz"
+    )
+    parsed = normalize_and_extract(raw)
+    assert "khata" in parsed.lowercased_text
+    assert "band" in parsed.lowercased_text
+    assert "jayega" in parsed.lowercased_text
+    assert parsed.phones == ("+919876543210",)
+    assert "bit.ly/sbi-kyc" in parsed.urls
+    assert "hdfc-alert.xyz" in parsed.urls

@@ -1,6 +1,7 @@
 import base64
 import time
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 from arq.connections import ArqRedis
@@ -227,6 +228,20 @@ class CheckService:
             created_at=check_row.created_at,
         )
 
+    async def _find_by_idempotency_key(
+        self,
+        session: AsyncSession,
+        *,
+        user: User,
+        idempotency_key: str | None,
+    ) -> Check | None:
+        if not idempotency_key:
+            return None
+        trimmed = idempotency_key[:128]
+        return await session.scalar(
+            select(Check).where(Check.user_id == user.id, Check.idempotency_key == trimmed)
+        )
+
     async def check_text(
         self,
         session: AsyncSession,
@@ -237,6 +252,12 @@ class CheckService:
         contribute: bool = False,
         idempotency_key: str | None = None,
     ) -> CheckResultResponse:
+        existing = await self._find_by_idempotency_key(
+            session, user=user, idempotency_key=idempotency_key
+        )
+        if existing is not None:
+            return await self.get_check(session, check_id=existing.id, user=user)
+
         started = time.perf_counter()
         normalized = normalize_and_extract(raw_text)
         text_hash = hmac_sha256_hex(normalized.normalized_text, self._settings.indicator_pepper)
@@ -281,6 +302,12 @@ class CheckService:
         language: LanguageCode,
         idempotency_key: str | None = None,
     ) -> CheckResultResponse:
+        existing = await self._find_by_idempotency_key(
+            session, user=user, idempotency_key=idempotency_key
+        )
+        if existing is not None:
+            return await self.get_check(session, check_id=existing.id, user=user)
+
         started = time.perf_counter()
         try:
             validated = validate_and_normalize_url(raw_url)
@@ -376,6 +403,20 @@ class CheckService:
         language: LanguageCode,
         idempotency_key: str | None = None,
     ) -> AsyncCheckAcceptedResponse:
+        poll_ms = max(800, min(3000, int(self._settings.arq_poll_delay_seconds * 200)))
+        existing = await self._find_by_idempotency_key(
+            session, user=user, idempotency_key=idempotency_key
+        )
+        if existing is not None:
+            existing_status: Literal["queued", "processing"] = (
+                "processing" if existing.status == "processing" else "queued"
+            )
+            return AsyncCheckAcceptedResponse(
+                check_id=existing.id,
+                status=existing_status,
+                poll_after_ms=poll_ms,
+            )
+
         expires_at = datetime.now(UTC) + timedelta(days=self._settings.check_retention_days)
         check_row = Check(
             user_id=user.id,
@@ -394,13 +435,24 @@ class CheckService:
         await redis.set(tmp_key, base64.b64encode(clean_png_bytes).decode("ascii"), ex=300)
         await arq_pool.enqueue_job("process_image_check", str(check_row.id))
 
-        poll_ms = max(800, min(3000, int(self._settings.arq_poll_delay_seconds * 200)))
         logger.info("image_check_queued", check_id=str(check_row.id), user_id=str(user.id))
         return AsyncCheckAcceptedResponse(
             check_id=check_row.id,
             status="queued",
             poll_after_ms=poll_ms,
         )
+
+    async def mark_image_check_failed(
+        self,
+        session: AsyncSession,
+        *,
+        check_id: UUID,
+    ) -> None:
+        check_row = await session.scalar(select(Check).where(Check.id == check_id))
+        if check_row is None or check_row.status == "completed":
+            return
+        check_row.status = "failed"
+        await session.commit()
 
     async def finalize_image_check(
         self,

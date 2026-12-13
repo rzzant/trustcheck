@@ -104,9 +104,16 @@ async def test_image_upload_validation_and_tesseract_ocr(
     # Valid PNG queues async job -> 202 Accepted
     png_bytes = _make_scam_screenshot_png()
     clean_png = validate_and_sanitize_image(png_bytes)
-    ocr_result = await TesseractOCRProvider(languages="eng").extract_text(clean_png)
-    assert "SBI" in ocr_result.text or "KYC" in ocr_result.text
-    assert ocr_result.confidence > 0.5
+    ocr_result = await TesseractOCRProvider(languages="eng+hin").extract_text(clean_png)
+    assert "SBI" in ocr_result.text
+    assert "KYC" in ocr_result.text
+    assert ocr_result.confidence > 0.7
+
+    from app.analyzers.rules.engine import RuleEngineAnalyzer
+    from app.domain.normalizer import normalize_and_extract
+
+    ocr_findings = await RuleEngineAnalyzer().analyze(normalize_and_extract(ocr_result.text))
+    assert any(f.indicator == "fake_kyc_bank_block_en" for f in ocr_findings)
 
     queued = await api_client.post(
         "/v1/checks/image",

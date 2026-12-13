@@ -8,8 +8,10 @@ import structlog
 
 request_id_ctx: ContextVar[str | None] = ContextVar("request_id", default=None)
 
-_PHONE_PATTERN = re.compile(r"(?:\+?91[\s\-]?)?[6-9]\d{9}\b")
-_UPI_PATTERN = re.compile(r"\b[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}\b")
+_PHONE_PATTERN = re.compile(
+    r"(?<!\d)(?:\+?91[\s\-]?)?[6-9](?:\d{4}[\s\-]?\d{5}|\d{2}[\s\-]?\d{3}[\s\-]?\d{4}|\d{3}[\s\-]?\d{6}|\d{3}[\s\-]?\d{3}[\s\-]?\d{3})(?!\d)"
+)
+_UPI_PATTERN = re.compile(r"\b[a-zA-Z0-9.\-_]{2,}@[a-zA-Z0-9]{2,}\b")
 _URL_PATTERN = re.compile(r"https?://[^\s]+", re.IGNORECASE)
 _BEARER_PATTERN = re.compile(r"Bearer\s+[A-Za-z0-9\-_\.]+", re.IGNORECASE)
 

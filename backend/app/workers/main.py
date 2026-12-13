@@ -51,6 +51,8 @@ async def process_image_check(ctx: dict[str, Any], check_id_str: str) -> None:
     try:
         if not encoded:
             logger.warning("ocr_image_missing", check_id=check_id_str)
+            async with db.session_factory() as session:
+                await check_service.mark_image_check_failed(session, check_id=UUID(check_id_str))
             return
         png_bytes = base64.b64decode(encoded)
         ocr_result = await ocr.extract_text(png_bytes)
@@ -60,6 +62,18 @@ async def process_image_check(ctx: dict[str, Any], check_id_str: str) -> None:
                 check_id=UUID(check_id_str),
                 ocr_result=ocr_result,
             )
+    except Exception as exc:
+        logger.error("ocr_job_failed", check_id=check_id_str, exc_type=type(exc).__name__)
+        try:
+            async with db.session_factory() as session:
+                await check_service.mark_image_check_failed(session, check_id=UUID(check_id_str))
+        except Exception as mark_exc:  # noqa: BLE001
+            logger.error(
+                "ocr_mark_failed_error",
+                check_id=check_id_str,
+                exc_type=type(mark_exc).__name__,
+            )
+        raise
     finally:
         # Delete image bytes immediately once OCR completes or fails
         await app_redis.delete(tmp_key)

@@ -90,6 +90,12 @@ async def test_url_analyzer_flags_lookalike_indian_bank_domain() -> None:
         "https://www.onlinesbi.sbi/",
         "https://onlinesbi.sbi.bank.in/",
         "https://hdfcbank.bank.in/",
+        "https://www.taxis.com/",
+        "https://apis.com/docs",
+        "https://newsbit.com/",
     ):
         official_findings, _ = await analyzer.analyze_single_url(official_url)
         assert official_findings == []
+
+    www_typosquat, _ = await analyzer.analyze_single_url("https://www.0nlinesbi.xyz/login")
+    assert any(f.indicator == "url_brand_impersonation_sbi" for f in www_typosquat)

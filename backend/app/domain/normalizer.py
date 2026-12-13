@@ -8,16 +8,28 @@ from app.domain.entities import ExtractedIndicator, NormalizedInput
 _INVISIBLE_CHARS_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad]")
 _WHITESPACE_RE = re.compile(r"\s+")
 
-# Obfuscated schemes and dot tricks (e.g. hxxps://sbi-kyc[.]in, example . com)
-_HXXP_RE = re.compile(r"\bhxxps?://", re.IGNORECASE)
-_BRACKET_DOT_RE = re.compile(r"\[\.\]|\(\.\)|\{dot\}|\s+dot\s+", re.IGNORECASE)
+# Obfuscated schemes and dot tricks (e.g. hxxps://sbi-kyc[.]in, sbi-kyc [.] xyz)
+_HXXP_RE = re.compile(r"\bhxxps?(?:\[:\]|:)//", re.IGNORECASE)
+_SCHEME_OBFUSCATION_RE = re.compile(r"\b(https?)\[:\]//", re.IGNORECASE)
+_BRACKET_DOT_RE = re.compile(r"\s*(?:\[\.\]|\(\.\)|\{dot\})\s*|\s+dot\s+", re.IGNORECASE)
+_SHORTENER_HOST_PART = r"(?:bit\.ly|rb\.gy|cutt\.ly|is\.gd|shorturl\.at|ow\.ly|tiny\.cc|goo\.gl)"
+_BARE_TLD_PART = (
+    r"(?:com|in|co\.in|org\.in|gov\.in|nic\.in|bank\.in|org|net|xyz|top|tk|ml|ga|cf|gq|"
+    r"info|biz|click|link|online|site|club|shop|vip|icu|cfd|buzz|work|live|pro|me|io|co)"
+)
 _URL_RE = re.compile(
-    r"(?:https?://[^\s<>\"'()]+)|(?:\b(?:[a-z0-9-]+\.)+(?:com|in|co\.in|org|net|xyz|top|tk|ml|ga|cf|info|biz|click|link|online|site|club|shop|vip)(?:/[^\s<>\"'()]*)?)",
+    rf"(?:https?://[^\s<>\"'()]+)|(?:\b{_SHORTENER_HOST_PART}(?:/[^\s<>\"'()]*)?)|(?:\b(?:[a-z0-9-]+\.)+{_BARE_TLD_PART}(?:/[^\s<>\"'()]*)?)",
     re.IGNORECASE,
 )
 
-# Indian mobile numbers (+91 / 91 / 0 optional, starting with 6-9, allowing spaces/hyphens)
-_INDIAN_PHONE_RE = re.compile(r"(?<!\d)(?:(?:\+?91|0)[\s\-]?)?([6-9]\d{4}[\s\-]?\d{5})(?!\d)")
+# Indian mobile numbers (+91 / 91 / 0 optional, starting with 6-9; supports 5-5, 3-3-4, 4-6, 4-3-3)
+_INDIAN_PHONE_RE = re.compile(
+    r"(?<!\d)(?:(?:\+?91|0)[\s\-]?)?"
+    r"([6-9](?:\d{4}[\s\-]?\d{5}|\d{2}[\s\-]?\d{3}[\s\-]?\d{4}|\d{3}[\s\-]?\d{6}|\d{3}[\s\-]?\d{3}[\s\-]?\d{3}))"
+    r"(?!\d)"
+)
+
+_DEVANAGARI_DIGITS_TRANS = str.maketrans("०१२३४५६७८९", "0123456789")
 
 # Known UPI PSP handles so normal email addresses (gmail.com, outlook.com) aren't misclassified
 _UPI_HANDLE_SUFFIXES = (
@@ -60,6 +72,18 @@ _UPI_HANDLE_SUFFIXES = (
     "freecharge",
     "airtel",
     "jio",
+    "okbizaxis",
+    "yesbank",
+    "yesbankltd",
+    "idfcbank",
+    "idfcfirst",
+    "aubank",
+    "sbipay",
+    "ikwik",
+    "ptm",
+    "unionbankofindia",
+    "indianbank",
+    "postbank",
 )
 _UPI_RE = re.compile(
     rf"\b([a-zA-Z0-9.\-_]{{2,64}}@(?:{'|'.join(_UPI_HANDLE_SUFFIXES)}))\b",
@@ -147,17 +171,23 @@ _URGENCY_PHRASES: tuple[str, ...] = (
     "ब्लॉक हो जाएगा",
 )
 
-# Small Hinglish transliteration normalization lexicon for common scam spellings
-_HINGLISH_ALIASES: tuple[tuple[str, str], ...] = (
-    ("khatam", "band"),
-    ("khaata", "khata"),
-    ("paisa", "paise"),
-    ("rupya", "rupees"),
-    ("rupaiye", "rupees"),
-    ("bijali", "bijli"),
-    ("kyc update kare", "kyc update"),
-    ("turant karein", "turant"),
-    ("bhejo", "send"),
+# Hinglish transliteration normalization lexicon for common scam spellings (applied in-place)
+_HINGLISH_ALIASES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\b(?:khaata|khataa)\b"), "khata"),
+    (re.compile(r"\b(?:khatam|khtm)\b"), "band"),
+    (re.compile(r"\b(?:paisa|paisee)\b"), "paise"),
+    (re.compile(r"\b(?:rupya|rupaiye|rupaye|rupiya)\b"), "rupees"),
+    (re.compile(r"\b(?:bijali|bijlee)\b"), "bijli"),
+    (re.compile(r"\b(?:jaega|jaayega|jayga)\b"), "jayega"),
+    (re.compile(r"\b(?:jaegi|jaayegi|jaygi)\b"), "jayegi"),
+    (re.compile(r"\b(?:karey|karen)\b"), "karein"),
+    (re.compile(r"\b(?:dalen|daalen|daalo|dale)\b"), "daalein"),
+    (re.compile(r"\b(?:bhejen|bheje|bhejo)\b"), "bhejein"),
+    (re.compile(r"\b(?:kamaiye|kamayein|kamaayein|kamao)\b"), "kamaye"),
+    (re.compile(r"\b(?:sampark\s+kare|sampark\s+karo)\b"), "sampark karein"),
+    (re.compile(r"के\.?\s*वाई\.?\s*सी\.?"), "केवाईसी"),
+    (re.compile(r"यू\.?\s*पी\.?\s*आई\.?"), "यूपीआई"),
+    (re.compile(r"कमाएँ"), "कमाएं"),
 )
 
 
@@ -168,13 +198,14 @@ def normalize_text(raw: str) -> str:
     deobfuscated = _HXXP_RE.sub(
         lambda m: "https://" if "s" in m.group(0).lower() else "http://", stripped
     )
+    deobfuscated = _SCHEME_OBFUSCATION_RE.sub(r"\1://", deobfuscated)
     deobfuscated = _BRACKET_DOT_RE.sub(".", deobfuscated)
     return _WHITESPACE_RE.sub(" ", deobfuscated).strip()
 
 
 def mask_phone(phone_digits: str) -> str:
     """Mask an Indian 10-digit phone number while preserving last 4 digits."""
-    digits = re.sub(r"\D", "", phone_digits)[-10:]
+    digits = re.sub(r"\D", "", phone_digits.translate(_DEVANAGARI_DIGITS_TRANS))[-10:]
     if len(digits) < 4:
         return "***"
     return f"+91******{digits[-4:]}"
@@ -202,16 +233,16 @@ def mask_url(url: str) -> str:
 
 def redact_pii_in_fragment(text: str) -> str:
     """Redact phone numbers, UPI IDs, and URL query strings inside evidence snippets."""
-    redacted = _INDIAN_PHONE_RE.sub(lambda m: mask_phone(m.group(1)), text)
+    digit_normalized = text.translate(_DEVANAGARI_DIGITS_TRANS)
+    redacted = _INDIAN_PHONE_RE.sub(lambda m: mask_phone(m.group(1)), digit_normalized)
     redacted = _UPI_RE.sub(lambda m: mask_upi(m.group(1)), redacted)
     return redacted[:180]
 
 
 def _apply_hinglish_aliases(lower_text: str) -> str:
-    normalized = lower_text
-    for src, target in _HINGLISH_ALIASES:
-        if src in normalized and target not in normalized:
-            normalized = f"{normalized} {target}"
+    normalized = lower_text.translate(_DEVANAGARI_DIGITS_TRANS)
+    for pattern, target in _HINGLISH_ALIASES:
+        normalized = pattern.sub(target, normalized)
     return normalized
 
 
@@ -222,7 +253,7 @@ def _extract_urls_and_domains(text: str) -> tuple[tuple[str, ...], tuple[str, ..
     seen_domains: set[str] = set()
 
     for match in _URL_RE.finditer(text):
-        raw_url = match.group(0).rstrip(".,;:!?)")
+        raw_url = match.group(0).rstrip(".,;:!?)]")
         if "@" in raw_url and "://" not in raw_url:
             continue
         lower_url = raw_url.lower()
@@ -244,12 +275,13 @@ def normalize_and_extract(raw_text: str) -> NormalizedInput:
     """Normalize input text and extract privacy-safe typed entities."""
     normalized = normalize_text(raw_text)
     lowered = _apply_hinglish_aliases(normalized.lower())
+    digit_normalized = normalized.translate(_DEVANAGARI_DIGITS_TRANS)
 
     urls, domains = _extract_urls_and_domains(normalized)
 
     phones_list: list[str] = []
     seen_phones: set[str] = set()
-    for match in _INDIAN_PHONE_RE.finditer(normalized):
+    for match in _INDIAN_PHONE_RE.finditer(digit_normalized):
         digits = re.sub(r"\D", "", match.group(1))[-10:]
         if len(digits) == 10 and digits not in seen_phones:
             seen_phones.add(digits)
@@ -263,7 +295,9 @@ def normalize_and_extract(raw_text: str) -> NormalizedInput:
             seen_upis.add(upi)
             upi_list.append(upi)
 
-    amounts = tuple(dict.fromkeys(m.group(0).strip() for m in _AMOUNT_RE.finditer(normalized)))
+    amounts = tuple(
+        dict.fromkeys(m.group(0).strip() for m in _AMOUNT_RE.finditer(digit_normalized))
+    )
 
     brands = tuple(brand for brand in _BRANDS if re.search(rf"\b{re.escape(brand)}\b", lowered))
 

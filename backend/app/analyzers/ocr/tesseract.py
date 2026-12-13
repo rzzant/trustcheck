@@ -57,8 +57,16 @@ def validate_and_sanitize_image(raw_bytes: bytes) -> bytes:
 
 def _run_tesseract_sync(clean_png_bytes: bytes, languages: str) -> OCRResult:
     with Image.open(io.BytesIO(clean_png_bytes)) as img:
+        prepared = ImageOps.autocontrast(img.convert("L"))
+        width, height = prepared.size
+        if max(width, height) < 1200:
+            scale = min(2.0, MAX_OCR_DIMENSION / max(width, height))
+            prepared = prepared.resize(
+                (max(1, int(width * scale)), max(1, int(height * scale))),
+                Image.Resampling.LANCZOS,
+            )
         data = pytesseract.image_to_data(
-            img,
+            prepared,
             lang=languages,
             output_type=pytesseract.Output.DICT,
         )

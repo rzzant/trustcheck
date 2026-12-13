@@ -81,6 +81,10 @@ _FINDING_TEXT: dict[str, dict[str, str]] = {
             "Uses urgent deadline pressure alongside a link or phone number to stop you from "
             "verifying calmly."
         ),
+        "exp.impersonation_urgency": (
+            "Claims an urgent emergency or new contact number while asking for money or UPI "
+            "transfer. Always call the person back on their existing saved number first."
+        ),
         "exp.lottery_prize_fee": (
             "Claims you won a prize or lottery and asks for a fee, tax, or personal contact."
         ),
@@ -138,6 +142,10 @@ _FINDING_TEXT: dict[str, dict[str, str]] = {
             "एपीके फाइल या स्क्रीन-शेयरिंग ऐप इंस्टॉल करने को कहा जा रहा है जिससे आपका फोन हैक हो सकता है।"
         ),
         "exp.urgency_pressure": ("जल्दबाजी का दबाव बनाकर बिना सोचे लिंक पर क्लिक करने को कहा जा रहा है।"),
+        "exp.impersonation_urgency": (
+            "आपात स्थिति या नया नंबर बताकर तुरंत पैसे या यूपीआई ट्रांसफर मांगा जा रहा है। "
+            "पहले उनके पुराने सेव किए गए नंबर पर कॉल करके पुष्टि करें।"
+        ),
         "exp.lottery_prize_fee": (
             "लॉटरी या इनाम जीतने का दावा कर प्रोसेसिंग फीस या टैक्स मांगा जा रहा है।"
         ),
@@ -188,6 +196,10 @@ _FINDING_TEXT: dict[str, dict[str, str]] = {
         ),
         "exp.urgency_pressure": (
             "Turant action lene ka pressure banaya ja raha hai taaki aap verify na kar paayein."
+        ),
+        "exp.impersonation_urgency": (
+            "Emergency ya naya number bata kar turant paise ya UPI bhejne ko kaha gaya hai. "
+            "Pehle unke purane saved number par call karke confirm karein."
         ),
         "exp.lottery_prize_fee": (
             "Lottery ya prize jeetne ke naam par fee ya tax maanga ja raha hai."
@@ -360,12 +372,20 @@ class TemplateExplanationProvider:
             explanation = _DISCLAIMER_BY_LANG[lang]
             disclaimer = _DISCLAIMER_BY_LANG[lang]
         elif verdict == Verdict.UNABLE_TO_DETERMINE:
-            explanation = (
-                "The text is too short or unclear to run reliable checks. "
-                "Please paste the full message."
-                if lang == "en"
-                else headline
-            )
+            unable_by_lang = {
+                "en": (
+                    "The text is too short or unclear to run reliable checks. "
+                    "Please paste the full message."
+                ),
+                "hi": (
+                    "संदेश बहुत छोटा या अस्पष्ट है, इसलिए भरोसेमंद जांच नहीं हो सकी। कृपया पूरा संदेश पेस्ट करें।"
+                ),
+                "hinglish": (
+                    "Text bahut chhota ya unclear hai, isliye reliable check nahi ho paya. "
+                    "Kripya poora message paste karein."
+                ),
+            }
+            explanation = unable_by_lang.get(lang, headline)
             disclaimer = _VERDICT_DISCLAIMER_GENERAL[lang]
         else:
             first_reason = next(iter(finding_explanations.values()), headline)

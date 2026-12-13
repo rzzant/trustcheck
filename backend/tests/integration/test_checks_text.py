@@ -25,7 +25,7 @@ async def test_kyc_scam_and_benign_text_checks_privacy_and_ownership(
     )
     scam_res = await api_client.post(
         "/v1/checks/text",
-        headers={"Authorization": f"Bearer {token1}"},
+        headers={"Authorization": f"Bearer {token1}", "Idempotency-Key": "idem-kyc-001"},
         json={"text": scam_text, "language": "en"},
     )
     assert scam_res.status_code == 200
@@ -33,6 +33,15 @@ async def test_kyc_scam_and_benign_text_checks_privacy_and_ownership(
     assert body["verdict"] == "HIGH_RISK"
     assert len(body["findings"]) >= 1
     assert body["next_steps"]
+
+    # Retrying with the same Idempotency-Key returns the same check without 500
+    retry_res = await api_client.post(
+        "/v1/checks/text",
+        headers={"Authorization": f"Bearer {token1}", "Idempotency-Key": "idem-kyc-001"},
+        json={"text": scam_text, "language": "en"},
+    )
+    assert retry_res.status_code == 200
+    assert retry_res.json()["id"] == body["id"]
 
     # Check privacy guarantees directly in PostgreSQL
     engine = create_async_engine(test_settings.database_url)
