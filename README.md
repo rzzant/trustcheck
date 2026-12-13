@@ -54,25 +54,28 @@ Most generic checkers fail Indian consumers in three ways:
 
 ## 3. Screenshots
 
-Existing captures are stored in [`docs/screenshots/`](docs/screenshots); additional verdict-state captures can be dropped into the same directory.
+Live captures from [`https://web-seven-olive-61.vercel.app/app`](https://web-seven-olive-61.vercel.app/app) and local full-stack runs are stored in [`docs/screenshots/`](docs/screenshots).
 
-### Landing & Live Inspection (`/` — Desktop)
-![TrustCheck Landing Page](docs/screenshots/landing-desktop.png)
+### Main Checking Interface (`/app` — Desktop)
+![TrustCheck Main Checking Interface](docs/screenshots/workspace-main.png)
 
-### Check Workspace & Evidence-Backed Verdict (`/app` — Desktop)
-![TrustCheck Workspace High Risk Verdict](docs/screenshots/workspace-high-risk-desktop.png)
+### Live Production Verdict Gallery (`/app` — All Four Verdicts)
+| `HIGH_RISK` — SBI KYC Scam | `LOOKS_SUSPICIOUS` — Lottery Fee (Hinglish) |
+| :---: | :---: |
+| ![HIGH_RISK SBI KYC Verdict](docs/screenshots/verdict-high-risk.png) | ![LOOKS_SUSPICIOUS Lottery Fee Verdict](docs/screenshots/verdict-looks-suspicious.png) |
 
-### Async Screenshot OCR Verdict (`/app` — Worker Pipeline)
-![TrustCheck OCR High Risk Verdict](docs/screenshots/ocr-high-risk-desktop.png)
+| `NO_OBVIOUS_RED_FLAGS` — Benign Bank SMS | `UNABLE_TO_DETERMINE` — Short Input (`"hi"`) |
+| :---: | :---: |
+| ![NO_OBVIOUS_RED_FLAGS Benign SMS Verdict](docs/screenshots/verdict-no-obvious-red-flags.png) | ![UNABLE_TO_DETERMINE Short Input Verdict](docs/screenshots/verdict-unable-to-determine.png) |
 
-### Responsive Layouts (Tablet `768px` & Mobile `390px`)
+### Landing, Async Screenshot OCR & Responsive Layouts
+| Landing Inspection (`/`) | Async Screenshot OCR (`/app`) |
+| :---: | :---: |
+| ![TrustCheck Landing Page](docs/screenshots/landing-desktop.png) | ![TrustCheck OCR High Risk Verdict](docs/screenshots/ocr-high-risk-desktop.png) |
+
 | Tablet (`768x1024`) | Mobile (`390x844`) |
 | :---: | :---: |
 | ![TrustCheck Tablet Layout](docs/screenshots/workspace-tablet.png) | ![TrustCheck Mobile Layout](docs/screenshots/workspace-mobile.png) |
-
-### Additional Verdict State Placeholders
-- *Placeholder:* `docs/screenshots/workspace-looks-suspicious.png` — `LOOKS_SUSPICIOUS` amber verdict card (e.g., Lottery Fee Hinglish preset or urgency + shortener)
-- *Placeholder:* `docs/screenshots/workspace-no-red-flags.png` — `NO_OBVIOUS_RED_FLAGS` green verdict card with non-guarantee disclaimer and `checks_not_performed` audit list
 
 ---
 
