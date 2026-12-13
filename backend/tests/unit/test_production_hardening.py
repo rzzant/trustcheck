@@ -5,7 +5,9 @@ import pytest
 from app.core.config import Settings
 from app.entrypoint import ProcessSpec, build_process_specs, run_supervisor
 from app.infra.db.session import prepare_asyncpg_database_config
-from app.workers.main import build_heartbeat_cron
+from app.infra.redis.rate_limit import extract_client_ip
+from app.workers.main import WorkerSettings, build_heartbeat_cron
+from fastapi import Request
 from pydantic import ValidationError
 
 pytestmark = pytest.mark.unit
@@ -70,6 +72,38 @@ def test_heartbeat_cron_respects_intervals() -> None:
     cron_60 = build_heartbeat_cron(60)
     assert cron_60.second == {0}
     assert cron_60.run_at_startup is True
+    assert WorkerSettings.max_jobs == 1
+
+
+def test_render_proxy_client_ip_extraction() -> None:
+    def _req(headers: list[tuple[bytes, bytes]], client_host: str = "10.0.0.5") -> Request:
+        return Request(
+            {
+                "type": "http",
+                "method": "POST",
+                "path": "/v1/auth/guest",
+                "headers": headers,
+                "client": (client_host, 12345),
+            }
+        )
+
+    trusted = Settings(trust_proxy_headers=True)
+    # Render/Cloudflare CF-Connecting-IP overrides spoofed X-Forwarded-For
+    req_cf = _req(
+        [
+            (b"x-forwarded-for", b"1.2.3.4, 198.51.100.2"),
+            (b"cf-connecting-ip", b"203.0.113.42"),
+        ]
+    )
+    assert extract_client_ip(req_cf, trusted) == "203.0.113.42"
+
+    # Leftmost valid IP in X-Forwarded-For when CF-Connecting-IP absent
+    req_xff = _req([(b"x-forwarded-for", b"invalid, 198.51.100.77, 10.0.0.2")])
+    assert extract_client_ip(req_xff, trusted) == "198.51.100.77"
+
+    # When proxy headers disabled, ignore headers and use direct socket host
+    untrusted = Settings(trust_proxy_headers=False)
+    assert extract_client_ip(req_cf, untrusted) == "10.0.0.5"
 
 
 def test_embedded_worker_process_specs_and_failure_isolation() -> None:

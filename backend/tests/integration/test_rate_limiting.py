@@ -74,6 +74,15 @@ async def test_rate_limit_normal_exceeded_and_window_reset() -> None:
             assert g3.json()["error"]["code"] == "RATE_LIMIT_EXCEEDED"
             assert int(g3.headers["Retry-After"]) >= 1
 
+            # Different client IP behind Render proxy gets its own rate-limit bucket
+            g_other_ip = await client.post(
+                "/v1/auth/guest",
+                headers={"X-Forwarded-For": "203.0.113.99, 10.0.0.1"},
+                json={"language": "en"},
+            )
+            assert g_other_ip.status_code == 201
+            assert g_other_ip.headers["X-RateLimit-Remaining"] == "1"
+
             # 2. Login rate limit (max 2)
             email = f"rl_{uuid4().hex[:8]}@example.com"
             for _ in range(2):
@@ -153,6 +162,10 @@ async def test_rate_limit_normal_exceeded_and_window_reset() -> None:
             await client.delete(
                 "/v1/me",
                 headers={"Authorization": f"Bearer {g_after_reset.json()['access_token']}"},
+            )
+            await client.delete(
+                "/v1/me",
+                headers={"Authorization": f"Bearer {g_other_ip.json()['access_token']}"},
             )
 
         await _flush_rl_keys(app.state.redis)

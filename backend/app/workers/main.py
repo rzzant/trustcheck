@@ -108,6 +108,7 @@ class WorkerSettings:
     """arq worker configuration handling async OCR checks and liveness heartbeat."""
 
     redis_settings = RedisSettings.from_dsn(_boot_settings.redis_url)
+    max_jobs = _boot_settings.arq_max_jobs
     poll_delay = _boot_settings.arq_poll_delay_seconds
     functions = [process_image_check]
     on_startup = startup

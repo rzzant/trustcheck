@@ -48,6 +48,7 @@ class Settings(BaseSettings):
 
     # Worker & Queue Tuning
     run_embedded_worker: bool = False
+    arq_max_jobs: int = Field(default=1, ge=1, le=20)
     arq_poll_delay_seconds: float = Field(default=0.5, ge=0.1, le=60.0)
     arq_heartbeat_interval_seconds: int = Field(default=30, ge=5, le=300)
 

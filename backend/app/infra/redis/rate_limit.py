@@ -1,3 +1,4 @@
+import ipaddress
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -67,14 +68,35 @@ class RateLimitResult:
         return headers
 
 
+def _parse_valid_ip(candidate: str) -> str | None:
+    raw = candidate.strip()
+    if not raw:
+        return None
+    if raw.startswith("[") and "]" in raw:
+        raw = raw[1 : raw.index("]")]
+    elif raw.count(":") == 1 and "." in raw:
+        raw = raw.split(":", 1)[0]
+    try:
+        return str(ipaddress.ip_address(raw))
+    except ValueError:
+        return None
+
+
 def extract_client_ip(request: Request, settings: Settings) -> str:
-    """Resolve caller IP safely, honoring X-Forwarded-For only when proxy headers are trusted."""
+    """Resolve caller IP safely behind Render/Cloudflare edge proxies."""
     if settings.trust_proxy_headers:
+        for single_header in ("CF-Connecting-IP", "True-Client-IP", "X-Real-IP"):
+            val = _parse_valid_ip(request.headers.get(single_header, ""))
+            if val is not None:
+                return val
+
         forwarded = request.headers.get("X-Forwarded-For", "").strip()
         if forwarded:
-            first = forwarded.split(",", 1)[0].strip()
-            if first:
-                return first
+            for part in forwarded.split(","):
+                val = _parse_valid_ip(part)
+                if val is not None:
+                    return val
+
     if request.client and request.client.host:
         return request.client.host
     return "unknown"

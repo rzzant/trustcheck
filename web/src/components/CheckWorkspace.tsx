@@ -112,8 +112,8 @@ export function CheckWorkspace() {
   }, [loadHistory]);
 
   const pollImageResult = useCallback(
-    async (checkId: string, delayMs: number, attempts = 0) => {
-      if (attempts > 25) {
+    async (checkId: string, delayMs: number, startedAt = Date.now()) => {
+      if (Date.now() - startedAt > 60_000) {
         setSubmitting(false);
         setProcessingStatus(null);
         setError(
@@ -135,7 +135,7 @@ export function CheckWorkspace() {
             setError("Screenshot processing failed. Please try a clearer image.");
           } else {
             setProcessingStatus(`Running OCR & rule checks (${detail.status})...`);
-            void pollImageResult(checkId, delayMs, attempts + 1);
+            void pollImageResult(checkId, delayMs, startedAt);
           }
         } catch (err: unknown) {
           setSubmitting(false);
@@ -197,7 +197,7 @@ export function CheckWorkspace() {
         setProcessingStatus("Uploading screenshot & queuing OCR worker...");
         const queued = await submitImageCheck({ file: imageFile, language });
         setProcessingStatus("Queued for Tesseract OCR (eng + hin)...");
-        void pollImageResult(queued.check_id, queued.poll_after_ms);
+        void pollImageResult(queued.check_id, queued.poll_after_ms, Date.now());
       }
     } catch (err: unknown) {
       setSubmitting(false);

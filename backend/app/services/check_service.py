@@ -394,11 +394,12 @@ class CheckService:
         await redis.set(tmp_key, base64.b64encode(clean_png_bytes).decode("ascii"), ex=300)
         await arq_pool.enqueue_job("process_image_check", str(check_row.id))
 
+        poll_ms = max(800, min(3000, int(self._settings.arq_poll_delay_seconds * 200)))
         logger.info("image_check_queued", check_id=str(check_row.id), user_id=str(user.id))
         return AsyncCheckAcceptedResponse(
             check_id=check_row.id,
             status="queued",
-            poll_after_ms=800,
+            poll_after_ms=poll_ms,
         )
 
     async def finalize_image_check(
